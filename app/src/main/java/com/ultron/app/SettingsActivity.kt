@@ -93,15 +93,14 @@ class SettingsActivity : AppCompatActivity() {
             textSize = 12f
             setTextColor(Color.parseColor("#9FA6B8"))
             setPadding(0, dp(8), 0, dp(10))
-            updateModelLabel()
         }
         keyCard.addView(modelInfoView)
+        updateModelLabel()
 
         val keyBtnRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         val saveKeyBtn = makePillButton("Save Key", "#FF2A3C") {
             val k = apiKeyInput.text?.toString()?.trim().orEmpty()
             UltronService.setApiKey(this, k)
-            updateModelLabel()
             toast(if (k.isEmpty()) "API key cleared." else "Gemini key saved. Cache reset.")
         }
         val testBtn = makePillButton("Discover & Test", "#222230") {
