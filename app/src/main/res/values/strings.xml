@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Ultron</string>
+    <string name="settings_title">Ultron Settings</string>
+    <string name="share_title">Analyze with Ultron</string>
+    <string name="accessibility_label">Ultron Accessibility Control</string>
+    <string name="accessibility_description">Enables Ultron to perform scrolling, auto-scroll, Back, Home, Recent Apps, screen lock, and tapping Spotify Play.</string>
+    <string name="notif_listener_label">Ultron Message Listener</string>
+    <string name="admin_label">Ultron Screen Lock Admin</string>
+    <string name="notif_channel_name">Ultron Background Listener</string>
+    <string name="notif_channel_desc">Keeps Ultron listening silently in the background without start beeps.</string>
+    <string name="notif_draft_channel_name">Ultron Friend Drafts</string>
+    <string name="notif_draft_channel_desc">Alerts when Friend Mode drafts a reply waiting for your approval.</string>
+</resources>

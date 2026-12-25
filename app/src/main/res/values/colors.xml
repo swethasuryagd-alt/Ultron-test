@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="ultron_bg">#07070a</color>
+    <color name="ultron_surface">#121218</color>
+    <color name="ultron_surface_alt">#1a1a24</color>
+    <color name="ultron_crimson">#ff2a3c</color>
+    <color name="ultron_crimson_dark">#b81424</color>
+    <color name="ultron_text">#f2f4f8</color>
+    <color name="ultron_muted">#9aa0ad</color>
+    <color name="ultron_border">#2c2c38</color>
+    <color name="ultron_ok">#22c55e</color>
+    <color name="ultron_warn">#f59e0b</color>
+</resources>

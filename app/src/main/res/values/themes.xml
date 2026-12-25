@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="theme_ultron" parent="Theme.AppCompat.NoActionBar">
+        <item name="colorPrimary">@color/ultron_crimson</item>
+        <item name="colorPrimaryDark">@color/ultron_bg</item>
+        <item name="colorAccent">@color/ultron_crimson</item>
+        <item name="android:windowBackground">@color/ultron_bg</item>
+        <item name="android:statusBarColor">@color/ultron_bg</item>
+        <item name="android:navigationBarColor">@color/ultron_bg</item>
+        <item name="android:colorBackground">@color/ultron_bg</item>
+    </style>
+</resources>

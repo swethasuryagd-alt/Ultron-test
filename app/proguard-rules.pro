@@ -1,0 +1,2 @@
+-keep class com.ultron.app.Bridge { *; }
+-keepattributes JavascriptInterface
