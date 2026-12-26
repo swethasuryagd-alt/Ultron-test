@@ -1,2 +1,4 @@
--keep class com.ultron.app.Bridge { *; }
--keepattributes JavascriptInterface
+# Keep WebView JS bridge methods
+-keepclassmembers class com.ultron.assistant.Bridge {
+    @android.webkit.JavascriptInterface <methods>;
+}

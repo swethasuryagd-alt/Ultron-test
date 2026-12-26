@@ -2,13 +2,12 @@
 <resources>
     <string name="app_name">Ultron</string>
     <string name="settings_title">Ultron Settings</string>
-    <string name="share_title">Analyze with Ultron</string>
-    <string name="accessibility_label">Ultron Accessibility Control</string>
-    <string name="accessibility_description">Enables Ultron to perform scrolling, auto-scroll, Back, Home, Recent Apps, screen lock, and tapping Spotify Play.</string>
-    <string name="notif_listener_label">Ultron Message Listener</string>
-    <string name="admin_label">Ultron Screen Lock Admin</string>
-    <string name="notif_channel_name">Ultron Background Listener</string>
-    <string name="notif_channel_desc">Keeps Ultron listening silently in the background without start beeps.</string>
-    <string name="notif_draft_channel_name">Ultron Friend Drafts</string>
-    <string name="notif_draft_channel_desc">Alerts when Friend Mode drafts a reply waiting for your approval.</string>
+    <string name="notif_channel_name">Ultron Listening Service</string>
+    <string name="notif_channel_desc">Shows when Ultron is listening in the background</string>
+    <string name="notif_listening_text">Ultron is listening</string>
+    <string name="notif_stopped_text">Ultron listening stopped</string>
+    <string name="notif_low_battery_text">Ultron paused — battery at or below 30%</string>
+    <string name="accessibility_label">Ultron Send Helper</string>
+    <string name="accessibility_description">Taps Send in WhatsApp only after you confirm a message inside Ultron. Never unlocks your phone or types passwords.</string>
+    <string name="notif_listener_label">Ultron Notification Reader</string>
 </resources>
