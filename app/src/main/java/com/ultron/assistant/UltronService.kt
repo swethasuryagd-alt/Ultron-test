@@ -79,6 +79,7 @@ class UltronService : Service(), TextToSpeech.OnInitListener {
     override fun onCreate() {
         super.onCreate()
         instance = this
+        Events.setMode(Prefs.getMode(this))
         createNotificationChannel()
         tts = TextToSpeech(this, this)
         acquireWakeLock()
@@ -99,12 +100,15 @@ class UltronService : Service(), TextToSpeech.OnInitListener {
                 val text = intent?.getStringExtra("text").orEmpty()
                 if (text.isNotEmpty()) {
                     commandExecutor.execute {
-                        Events.clearSteps()
-                        Events.logStep("Input", "Typed: \"$text\"", "ok")
+                        Events.logStep("Input", "[${Events.currentMode.label}] Typed: \"$text\"", "ok")
                         Events.addChat("user", text)
                         Router.route(this, text, routerCallbacks)
                     }
                 }
+                return START_STICKY
+            }
+            ACTION_APPLY_VOICE -> {
+                applyVoiceSettings()
                 return START_STICKY
             }
             ACTION_CONFIRM_PENDING -> {
@@ -408,36 +412,40 @@ class UltronService : Service(), TextToSpeech.OnInitListener {
         if (ownerProfile != null) {
             val features = VoiceProfile.extract(pcm, VoiceProfile.SAMPLE_RATE)
             if (features == null) {
-                Events.logStep("Owner Check", "Ignored: unclear audio features", "warn")
-                Events.setState(Events.UiState.LISTENING, "Listening for your voice…")
+                Events.logStep("Security", "[${Events.currentMode.label}] Ignored: unclear audio features", "warn")
+                Events.setState(Events.UiState.LISTENING, "Listening...")
                 return
             }
             val match = VoiceProfile.verify(ownerProfile, features)
             if (!match.matched) {
                 // MUST ignore all non-owner speech: do not transcribe, act, or reply
-                Events.logStep("Owner Check", "Ignored non-owner voice — ${match.reason}", "warn")
+                Events.logStep("Security", "[${Events.currentMode.label}] Ignored non-owner voice — ${match.reason}", "warn")
                 Events.setState(Events.UiState.LISTENING, "Ignored non-owner voice")
                 return
             }
-            Events.logStep("Owner Check", match.reason, "ok")
+            Events.logStep("Security", "[${Events.currentMode.label}] ${match.reason}", "ok")
         } else {
-            Events.logStep("Owner Check", "No voice enrolled yet (enrol in Settings for owner-only lock)", "warn")
+            Events.logStep("Security", "No owner voice enrolled yet (enrol in Settings)", "warn")
         }
 
-        // Now transcribe (offload to command executor? Keep sequential to preserve order cleanly)
-        Events.setState(Events.UiState.THINKING, "Transcribing…")
-        Events.logStep("Transcribe", "Sending ${"%.1f".format(durationSec)}s audio to Gemini…", "active")
+        Events.setState(Events.UiState.THINKING, "Transcribing...")
+        Events.logStep("Input", "[${Events.currentMode.label}] Sending ${"%.1f".format(durationSec)}s audio to Gemini...", "active")
 
         val tr = Transcriber.transcribe(this, pcm)
         if (!tr.ok) {
-            Events.logStep("Transcribe", tr.text, "error")
-            Events.addChat("system", "Transcribe error: ${tr.text}")
-            Events.setState(Events.UiState.LISTENING, tr.text.take(60))
+            // Exact model + HTTP code ONLY in Live Pipeline Trace
+            Events.logStep("Action", "[${Events.currentMode.label}] Transcribe failed — ${tr.traceDetail}", "error")
+            Events.addChat("system", tr.text)
+            // Speak plain-language error ONCE (unless in Game/Class quiet mode)
+            if (Events.currentMode != Events.Mode.CLASS && Events.currentMode != Events.Mode.GAME) {
+                speakQueued(tr.text)
+            }
+            Events.setState(Events.UiState.LISTENING, tr.text)
             return
         }
 
         val chunkInfo = if (tr.chunksProcessed > 1) " (${tr.chunksProcessed} chunks)" else ""
-        Events.logStep("Transcribe", "Heard: \"${tr.text}\"$chunkInfo via ${tr.modelUsed}", "ok")
+        Events.logStep("Input", "[${Events.currentMode.label}] Heard: \"${tr.text}\"$chunkInfo — ${tr.traceDetail}", "ok")
         Events.addChat("user", tr.text)
 
         Router.route(this, tr.text, routerCallbacks)
@@ -450,7 +458,7 @@ class UltronService : Service(), TextToSpeech.OnInitListener {
                 waited += 200
             }
             if (running.get() && !isBatteryTooLow(this)) {
-                Events.setState(Events.UiState.LISTENING, "Listening for your voice…")
+                Events.setState(Events.UiState.LISTENING, "Listening...")
             }
         }.start()
     }
@@ -459,10 +467,8 @@ class UltronService : Service(), TextToSpeech.OnInitListener {
         if (status == TextToSpeech.SUCCESS) {
             val engine = tts ?: return
             engine.language = Locale("en", "IN")
-            // Select a crisp MALE voice if installed on the phone
             selectMaleVoice(engine)
-            engine.setPitch(0.88f)
-            engine.setSpeechRate(1.04f)
+            applyVoiceSettings()
             engine.setAudioAttributes(
                 AudioAttributes.Builder()
                     .setUsage(AudioAttributes.USAGE_ASSISTANCE_ACCESSIBILITY)
@@ -570,6 +576,14 @@ class UltronService : Service(), TextToSpeech.OnInitListener {
         })
     }
 
+    private fun applyVoiceSettings() {
+        try {
+            tts?.setPitch(Prefs.getVoicePitch(this))
+            tts?.setSpeechRate(Prefs.getVoiceRate(this))
+        } catch (_: Exception) {
+        }
+    }
+
     private fun acquireWakeLock() {
         try {
             val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
@@ -595,6 +609,7 @@ class UltronService : Service(), TextToSpeech.OnInitListener {
         const val ACTION_HANDLE_TEXT = "com.ultron.assistant.ACTION_HANDLE_TEXT"
         const val ACTION_CONFIRM_PENDING = "com.ultron.assistant.ACTION_CONFIRM_PENDING"
         const val ACTION_SPEAK = "com.ultron.assistant.ACTION_SPEAK"
+        const val ACTION_APPLY_VOICE = "com.ultron.assistant.ACTION_APPLY_VOICE"
 
         private const val CHANNEL_ID = "ultron_listening_channel"
         private const val NOTIF_ID = 1001

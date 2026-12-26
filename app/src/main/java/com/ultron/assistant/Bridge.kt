@@ -30,7 +30,60 @@ class Bridge(private val activity: MainActivity) {
         obj.put("accessibilityEnabled", UltronAccessibility.isEnabled())
         obj.put("fingerprintRequired", Prefs.isFingerprintRequiredForSettings(activity))
         obj.put("lowBattery", UltronService.isBatteryTooLow(activity))
+        obj.put("mode", Events.currentMode.name)
+        obj.put("modeLabel", Events.currentMode.label)
+        obj.put("modeStatus", Events.currentMode.statusLine)
+        obj.put("voicePitch", Prefs.getVoicePitch(activity).toDouble())
+        obj.put("voiceRate", Prefs.getVoiceRate(activity).toDouble())
+        obj.put("autoScroll", Prefs.isAutoScroll(activity))
         return obj.toString()
+    }
+
+    @JavascriptInterface
+    fun toggleMode(modeName: String) {
+        val requested = try {
+            Events.Mode.valueOf(modeName.uppercase())
+        } catch (_: Exception) {
+            Events.Mode.NORMAL
+        }
+        val next = if (Events.currentMode == requested) Events.Mode.NORMAL else requested
+        Prefs.setMode(activity, next)
+        Events.setMode(next)
+        Events.logStep("Action", "[${next.label}] Mode switched to ${next.label}", "ok")
+    }
+
+    @JavascriptInterface
+    fun setVoicePitch(pitch: Float) {
+        Prefs.setVoicePitch(activity, pitch)
+        val intent = Intent(activity, UltronService::class.java).apply {
+            action = UltronService.ACTION_APPLY_VOICE
+        }
+        activity.startService(intent)
+        Events.logStep("Action", "Voice pitch set to ${"%.2f".format(Prefs.getVoicePitch(activity))}", "ok")
+    }
+
+    @JavascriptInterface
+    fun setVoiceRate(rate: Float) {
+        Prefs.setVoiceRate(activity, rate)
+        val intent = Intent(activity, UltronService::class.java).apply {
+            action = UltronService.ACTION_APPLY_VOICE
+        }
+        activity.startService(intent)
+        Events.logStep("Action", "Voice speed set to ${"%.2f".format(Prefs.getVoiceRate(activity))}", "ok")
+    }
+
+    @JavascriptInterface
+    fun testVoice() {
+        val intent = Intent(activity, UltronService::class.java).apply {
+            action = UltronService.ACTION_SPEAK
+            putExtra("text", "Ultron online. Voice check complete.")
+        }
+        activity.startService(intent)
+    }
+
+    @JavascriptInterface
+    fun setAutoScroll(enabled: Boolean) {
+        Prefs.setAutoScroll(activity, enabled)
     }
 
     @JavascriptInterface
@@ -70,7 +123,7 @@ class Bridge(private val activity: MainActivity) {
         }
     }
 
-    /** Gear icon, menu icon, or chat button: ALWAYS enforces fingerprint check. */
+    /** Gear icon, menu icon, Settings tab, or voice command: ALWAYS enforces fingerprint check. */
     @JavascriptInterface
     fun openSettings() {
         activity.runOnUiThread { activity.openSettingsWithBiometric() }

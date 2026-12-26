@@ -8,13 +8,13 @@ import java.util.Locale
 import java.util.concurrent.CopyOnWriteArrayList
 
 /**
- * In-process event hub bridging UltronService / Router / Brain with the WebView UI.
+ * In-process event hub bridging UltronService / Router / Brain with assets/ultron.html.
  */
 object Events {
 
     enum class UiState(val label: String) {
         IDLE("Idle"),
-        LISTENING("Listening"),
+        LISTENING("Listening..."),
         HEARD_YOU("Heard you"),
         THINKING("Thinking"),
         SPEAKING("Speaking"),
@@ -22,8 +22,16 @@ object Events {
         LOW_BATTERY("Paused (≤30% battery)")
     }
 
+    enum class Mode(val label: String, val statusLine: String) {
+        NORMAL("NORMAL", "Normal mode — voice and text active"),
+        GAME("GAME MODE", "Game mode — quiet; emergencies only"),
+        CLASS("CLASS MODE", "Class mode — text only, no speech"),
+        PROFESSIONAL("PROFESSIONAL MODE", "Professional mode — formal, verified answers"),
+        FRIEND("FRIEND MODE", "Friend mode — drafts replies, waits for approval")
+    }
+
     data class PipelineStep(
-        val stage: String,
+        val stage: String, // Input, Route, Action, Security, Battery, Record, Detect Speech, Owner Check, Transcribe, Brain, Speak
         val detail: String,
         val status: String, // "ok" | "active" | "warn" | "error"
         val time: String = nowTime()
@@ -39,11 +47,12 @@ object Events {
         val id: String,
         val title: String,
         val detail: String,
-        val kind: String // "whatsapp" | "file_share" | "termux"
+        val kind: String // "whatsapp" | "file_share" | "termux" | "friend_reply"
     )
 
     interface Listener {
         fun onState(state: UiState, detail: String) {}
+        fun onMode(mode: Mode) {}
         fun onLevel(level: Float) {}
         fun onStep(step: PipelineStep) {}
         fun onChat(msg: ChatMessage) {}
@@ -62,6 +71,10 @@ object Events {
 
     @Volatile
     var currentDetail: String = ""
+        private set
+
+    @Volatile
+    var currentMode: Mode = Mode.NORMAL
         private set
 
     @Volatile
@@ -85,6 +98,11 @@ object Events {
         listeners.forEach { it.onState(state, detail) }
     }
 
+    fun setMode(mode: Mode) {
+        currentMode = mode
+        listeners.forEach { it.onMode(mode) }
+    }
+
     fun emitLevel(level: Float) {
         val clamped = level.coerceIn(0f, 1f)
         listeners.forEach { it.onLevel(clamped) }
@@ -93,7 +111,7 @@ object Events {
     fun logStep(stage: String, detail: String, status: String = "ok") {
         val step = PipelineStep(stage, detail, status)
         steps.add(step)
-        while (steps.size > 40) steps.removeAt(0)
+        while (steps.size > 60) steps.removeAt(0)
         listeners.forEach { it.onStep(step) }
     }
 
@@ -104,7 +122,7 @@ object Events {
     fun addChat(role: String, text: String) {
         val msg = ChatMessage(role, text)
         messages.add(msg)
-        while (messages.size > 100) messages.removeAt(0)
+        while (messages.size > 120) messages.removeAt(0)
         listeners.forEach { it.onChat(msg) }
     }
 
@@ -126,6 +144,9 @@ object Events {
         obj.put("state", currentState.name)
         obj.put("label", currentState.label)
         obj.put("detail", currentDetail)
+        obj.put("mode", currentMode.name)
+        obj.put("modeLabel", currentMode.label)
+        obj.put("modeStatus", currentMode.statusLine)
 
         val stepsArr = JSONArray()
         steps.forEach { s ->

@@ -4,12 +4,16 @@ import android.Manifest
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
+import android.media.AudioManager
 import android.net.Uri
+import android.os.BatteryManager
 import android.os.Environment
 import android.provider.AlarmClock
 import android.provider.CalendarContract
 import android.provider.ContactsContract
+import android.provider.Settings
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import java.io.File
@@ -21,8 +25,12 @@ import java.util.Locale
 import java.util.UUID
 
 /**
- * Deterministic command router + fast streaming Gemini fallback.
- * Strictly forbids phone unlocking, password entry, or bypassing Settings fingerprint lock.
+ * Deterministic command router + mode engine + fast streaming Gemini fallback.
+ * - Logs active MODE and action in Live Pipeline Trace for EVERY command.
+ * - Answers time, date, and battery instantaneously without calling Gemini.
+ * - Volume and brightness report exact levels, never percentages.
+ * - Errors are spoken ONLY once per request in plain words; exact model & HTTP code stay in trace.
+ * - Strictly forbids unlocking phone, typing passwords, or bypassing Settings fingerprint lock.
  */
 object Router {
 
@@ -30,6 +38,7 @@ object Router {
         data class WhatsApp(val name: String, val phoneDigits: String, val message: String) : PendingOp()
         data class FileShare(val file: File, val contactName: String, val phoneDigits: String?) : PendingOp()
         data class TermuxCmd(val command: String) : PendingOp()
+        data class FriendReply(val contactName: String, val phoneDigits: String, val replyText: String) : PendingOp()
     }
 
     @Volatile
@@ -37,6 +46,11 @@ object Router {
 
     @Volatile
     private var pendingOp: PendingOp? = null
+
+    private val EMERGENCY_PATTERN = Regex(
+        "\\b(emergency|urgent|sos|help me|ambulance|hospital|fire|police|accident|mom|dad|critical)\\b",
+        RegexOption.IGNORE_CASE
+    )
 
     interface Callbacks {
         fun onSpeakStreamChunk(chunk: String)
@@ -49,6 +63,38 @@ object Router {
         val text = rawText.trim()
         if (text.isEmpty()) return
         val lower = text.lowercase(Locale.getDefault())
+        val mode = Events.currentMode
+        var errorSpoken = false
+
+        fun speakOnce(message: String, isEmergency: Boolean = false) {
+            if (!shouldSpeakInMode(mode, isEmergency)) {
+                Events.logStep("Action", "[${mode.label}] Kept quiet (text shown only)", "ok")
+                return
+            }
+            Events.setState(Events.UiState.SPEAKING, "Speaking")
+            cb.onSpeakStreamChunk(message)
+        }
+
+        fun reply(
+            spokenText: String,
+            traceDetail: String,
+            stage: String = "Action",
+            isError: Boolean = false,
+            isEmergency: Boolean = false
+        ) {
+            Events.logStep(stage, "[${mode.label}] $traceDetail", if (isError) "error" else "ok")
+            Events.addChat("assistant", spokenText)
+            if (isError) {
+                if (!errorSpoken) {
+                    errorSpoken = true
+                    speakOnce(spokenText, isEmergency = false)
+                }
+            } else {
+                speakOnce(spokenText, isEmergency)
+            }
+        }
+
+        Events.logStep("Route", "[${mode.label}] Parsing: \"$text\"", "active")
 
         // 0. Pending confirmation voice response
         if (pendingOp != null && pendingOpId != null) {
@@ -62,67 +108,119 @@ object Router {
             }
         }
 
-        // 1. Refuse any unlock / password / Settings bypass requests immediately
+        // 1. Refuse any unlock / password / Settings bypass request
         if (Regex("\\b(unlock|enter password|type password|enter pin|type pin|bypass lock|face unlock|voice unlock)\\b")
                 .containsMatchIn(lower)
         ) {
-            replyInstant(
-                "I cannot unlock your phone or type a password. I can only turn the screen on so you can unlock it with your fingerprint or face.",
-                cb,
-                "Blocked unlock/password request"
+            reply(
+                spokenText = "I cannot unlock your phone or type a password. I can only turn the screen on so you can unlock it with your fingerprint or face.",
+                traceDetail = "Security blocked unlock/password request",
+                stage = "Security",
+                isError = true
             )
             return
         }
 
-        // 2. Stop listening command
+        // 2. Stop listening
         if (lower.contains("stop listening") || lower.contains("ultron stop")) {
-            Events.logStep("Route", "Matched: stop listening", "ok")
-            replyInstant("Stopping background listening.", cb, "Stopped UltronService loop")
+            reply("Stopping background listening.", "Stopped UltronService loop", stage = "Action")
             cb.onStopListening()
             return
         }
 
-        // 3. Open Settings (ALWAYS goes through fingerprint lock in MainActivity)
+        // 3. Mode switching by voice
+        if (Regex("\\b(game mode|gaming mode)\\b").containsMatchIn(lower)) {
+            setMode(context, Events.Mode.GAME, reply = { m, t -> reply(m, t) })
+            return
+        }
+        if (Regex("\\b(class mode|study mode)\\b").containsMatchIn(lower)) {
+            setMode(context, Events.Mode.CLASS, reply = { m, t -> reply(m, t) })
+            return
+        }
+        if (Regex("\\b(professional mode|work mode)\\b").containsMatchIn(lower)) {
+            setMode(context, Events.Mode.PROFESSIONAL, reply = { m, t -> reply(m, t) })
+            return
+        }
+        if (Regex("\\bfriend mode\\b").containsMatchIn(lower)) {
+            setMode(context, Events.Mode.FRIEND, reply = { m, t -> reply(m, t) })
+            return
+        }
+        if (Regex("\\b(normal mode|default mode|exit mode)\\b").containsMatchIn(lower)) {
+            setMode(context, Events.Mode.NORMAL, reply = { m, t -> reply(m, t) })
+            return
+        }
+
+        // 4. Open Settings (ALWAYS goes through fingerprint lock!)
         if (Regex("\\b(open settings|ultron settings|go to settings|show settings)\\b").containsMatchIn(lower) ||
             lower == "settings"
         ) {
-            Events.logStep("Route", "Matched: open settings (fingerprint required)", "ok")
-            replyInstant("Please verify your fingerprint to open Settings.", cb, "Requested biometric Settings gate")
+            Events.logStep("Security", "[${mode.label}] Settings requires BIOMETRIC_STRONG fingerprint", "active")
+            reply("Please verify your fingerprint to open Settings.", "Requested biometric Settings gate", stage = "Security")
             Events.requestOpenSettings()
             return
         }
 
-        // 4. Target phone selection (default Phone 1)
+        // 5. Instant offline answers (Rule 43: NEVER call Gemini)
+        if (Regex("\\b(what time is it|current time|tell me the time|what's the time)\\b").containsMatchIn(lower) ||
+            lower == "time"
+        ) {
+            val nowStr = SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date())
+            reply("It is $nowStr.", "Instant offline clock answer: $nowStr")
+            return
+        }
+        if (Regex("\\b(what is the date|what's the date|today's date|what day is it|current date)\\b").containsMatchIn(lower) ||
+            lower == "date"
+        ) {
+            val dateStr = SimpleDateFormat("EEEE, d MMMM yyyy", Locale.getDefault()).format(Date())
+            reply("Today is $dateStr.", "Instant offline date answer: $dateStr")
+            return
+        }
+        if (Regex("\\b(battery level|battery percentage|how much battery|check battery|battery status)\\b").containsMatchIn(lower) ||
+            lower == "battery"
+        ) {
+            val (pct, charging) = readBattery(context)
+            val stateWord = if (charging) "charging" else "not charging"
+            reply(
+                "Battery is at $pct percent and $stateWord.",
+                "Battery read locally: $pct% ($stateWord)",
+                stage = "Battery"
+            )
+            return
+        }
+
+        // 6. Target phone selection (default Phone 1 = phone in hand)
         val target = if (lower.contains("phone 2") || lower.contains("second phone") || lower.contains("other phone")) {
             Adb.TargetPhone.PHONE_2
         } else {
             Adb.TargetPhone.PHONE_1
         }
 
-        // 5. Screen on ("wake the phone" shows lock screen ONLY)
+        // 7. Volume controls (report exact level, NEVER percentage!)
+        if (handleVolumeCommand(context, lower, target, ::reply)) return
+
+        // 8. Brightness controls (report exact level 0-255, NEVER percentage!)
+        if (handleBrightnessCommand(context, lower, target, ::reply)) return
+
+        // 9. Screen on ("wake the phone" shows lock screen ONLY)
         if (Regex("\\b(wake the phone|wake phone|screen on|turn on screen|turn on the screen|wake up)\\b")
                 .containsMatchIn(lower)
         ) {
-            Events.logStep("Route", "Matched: ADB screen on ($target)", "active")
             val r = Adb.screenOn(context, target)
-            val msg = if (r.ok) {
-                "Screen turned on. Please unlock with your fingerprint or face."
-            } else r.message
-            replyInstant(msg, cb, r.command.ifEmpty { r.message }, isError = !r.ok)
+            val msg = if (r.ok) "Screen turned on. Please unlock with your fingerprint or face." else r.message
+            reply(msg, r.command.ifEmpty { r.message }, stage = "Action", isError = !r.ok)
             return
         }
 
-        // 6. Screen off
+        // 10. Screen off (Phone 1 in hand via ADB slot 1)
         if (Regex("\\b(screen off|turn off screen|turn off the screen|sleep phone|put phone to sleep|sleep screen)\\b")
                 .containsMatchIn(lower)
         ) {
-            Events.logStep("Route", "Matched: ADB screen off ($target)", "active")
             val r = Adb.screenOff(context, target)
-            replyInstant(r.message, cb, r.command.ifEmpty { r.message }, isError = !r.ok)
+            reply(r.message, r.command.ifEmpty { r.message }, stage = "Action", isError = !r.ok)
             return
         }
 
-        // 7. Close app via ADB force-stop
+        // 11. Close app via ADB force-stop (Phone 1 default)
         val closeMatch = Regex("^(?:please\\s+)?(?:close|force stop|kill|stop app)\\s+(.+?)(?:\\s+on\\s+phone\\s+[12]|\\s+on\\s+(?:the\\s+)?other\\s+phone)?$")
             .find(lower)
         if (closeMatch != null) {
@@ -130,17 +228,16 @@ object Router {
             if (appQuery.isNotEmpty() && appQuery != "listening") {
                 val pkg = resolveAppPackage(context, appQuery)
                 if (pkg == null) {
-                    replyInstant("I couldn't find an installed app named $appQuery.", cb, "App not found: $appQuery", isError = true)
+                    reply("I couldn't find an app named $appQuery.", "App not found: $appQuery", isError = true)
                     return
                 }
-                Events.logStep("Route", "Matched: ADB force-stop $pkg ($target)", "active")
                 val r = Adb.closeApp(context, pkg, target)
-                replyInstant(r.message, cb, r.command.ifEmpty { r.message }, isError = !r.ok)
+                reply(r.message, r.command.ifEmpty { r.message }, isError = !r.ok)
                 return
             }
         }
 
-        // 8. Open app via ADB monkey launcher
+        // 12. Open app via ADB monkey launcher
         val openMatch = Regex("^(?:please\\s+)?(?:open|launch|start)\\s+(.+?)(?:\\s+on\\s+phone\\s+[12]|\\s+on\\s+(?:the\\s+)?other\\s+phone)?$")
             .find(lower)
         if (openMatch != null) {
@@ -148,60 +245,73 @@ object Router {
             if (appQuery.isNotEmpty() && !appQuery.contains("setting")) {
                 val pkg = resolveAppPackage(context, appQuery)
                 if (pkg == null) {
-                    replyInstant("I couldn't find an installed app named $appQuery.", cb, "App not found: $appQuery", isError = true)
+                    reply("I couldn't find an app named $appQuery.", "App not found: $appQuery", isError = true)
                     return
                 }
-                Events.logStep("Route", "Matched: ADB open $pkg ($target)", "active")
                 val r = Adb.openApp(context, pkg, target)
-                replyInstant(r.message, cb, r.command.ifEmpty { r.message }, isError = !r.ok)
+                reply(r.message, r.command.ifEmpty { r.message }, isError = !r.ok)
                 return
             }
         }
 
-        // 9. WhatsApp message with confirmation
+        // 13. Friend mode: read recent messages / notifications & draft reply with approval
+        if (Regex("\\b(read messages|check messages|any messages|recent messages|draft reply)\\b").containsMatchIn(lower)) {
+            val recent = NotifListener.getRecent(4)
+            if (recent.isEmpty()) {
+                reply("No recent message notifications were captured yet.", "Friend mode: no notifications")
+            } else {
+                val summary = recent.joinToString(". ")
+                reply("Recent notifications: $summary", "Friend mode read ${recent.size} notifications")
+            }
+            return
+        }
+
+        // 14. WhatsApp message with confirmation
         val waMatch = Regex(
-            "(?:send\\s+(?:a\\s+)?whatsapp(?:\\s+message)?\\s+to|whatsapp\\s+message\\s+to|message\\s+on\\s+whatsapp\\s+to)\\s+(.+?)\\s+(?:saying|message|text|that)\\s+(.+)",
+            "(?:send\\s+(?:a\\s+)?whatsapp(?:\\s+message)?\\s+to|whatsapp\\s+message\\s+to|message\\s+on\\s+whatsapp\\s+to|draft\\s+reply\\s+to)\\s+(.+?)\\s+(?:saying|message|text|that)\\s+(.+)",
             RegexOption.IGNORE_CASE
         ).find(text)
         if (waMatch != null) {
             val name = waMatch.groupValues[1].trim()
             val message = waMatch.groupValues[2].trim()
-            handleWhatsAppRequest(context, name, message, cb)
+            handleWhatsAppRequest(context, name, message, mode == Events.Mode.FRIEND, ::reply)
             return
         }
 
-        // 10. Take newest file from Downloads and send to <name> with confirmation
+        // 15. Newest file from Downloads -> share sheet with confirmation
         val fileMatch = Regex(
             "(?:take|send|share)\\s+(?:the\\s+)?(?:latest|newest|last)?\\s*file\\s+(?:from\\s+downloads?\\s+)?(?:and\\s+send\\s+it\\s+|and\\s+share\\s+it\\s+)?to\\s+(.+)",
             RegexOption.IGNORE_CASE
         ).find(text)
         if (fileMatch != null && lower.contains("download")) {
             val name = fileMatch.groupValues[1].trim().trimEnd('.')
-            handleFileShareRequest(context, name, cb)
+            handleFileShareRequest(context, name, ::reply)
             return
         }
 
-        // 11. Copy last command from Claude, paste in Termux, and run it (foreground clipboard only!)
-        if (lower.contains("claude") && lower.contains("termux") && (lower.contains("command") || lower.contains("clipboard") || lower.contains("copy"))) {
-            handleClaudeToTermux(context, cb)
+        // 16. Copy last command from Claude, paste in Termux, run after confirmation (foreground only!)
+        if (lower.contains("claude") && lower.contains("termux") &&
+            (lower.contains("command") || lower.contains("clipboard") || lower.contains("copy"))
+        ) {
+            handleClaudeToTermux(context, ::reply)
             return
         }
 
-        // 12. Attend incoming call
+        // 17. Attend incoming call
         if (Regex("\\b(attend|answer|pick up)\\s+(the\\s+)?call\\b").containsMatchIn(lower)) {
-            Events.logStep("Route", "Matched: attend call on speakerphone", "active")
+            Events.logStep("Action", "[${mode.label}] Attending incoming call on speakerphone", "active")
             CallHelper.attendIncomingCall(
                 context = context,
                 speakBlocking = { cb.onSpeakBlocking(it) },
                 onStatus = { status ->
-                    Events.logStep("Call", status, "ok")
+                    Events.logStep("Action", "[${mode.label}] $status", "ok")
                     Events.addChat("assistant", status)
                 }
             )
             return
         }
 
-        // 13. Update owner's saved call message by voice
+        // 18. Update owner's saved call message by voice
         val callMsgMatch = Regex(
             "(?:set|change|update)\\s+(?:my\\s+)?(?:call|caller|busy)?\\s*message\\s+to\\s+(.+)",
             RegexOption.IGNORE_CASE
@@ -209,78 +319,189 @@ object Router {
         if (callMsgMatch != null) {
             val newMsg = callMsgMatch.groupValues[1].trim().trim('"')
             Prefs.setCallMessage(context, newMsg)
-            replyInstant(
-                "Saved your call message: $newMsg. ${CallHelper.ROUTING_NOTE}",
-                cb,
-                "Updated owner call message"
-            )
+            reply("Saved your call message: $newMsg. ${CallHelper.ROUTING_NOTE}", "Updated owner call message")
             return
         }
 
-        // 14. Custom dictionary commands
-        if (handleDictionaryCommands(context, text, lower, cb)) return
+        // 19. Dictionary voice commands
+        if (handleDictionaryCommands(context, text, lower, ::reply)) return
 
-        // 15. News search via Gemini Google Search grounding
+        // 20. News search via Gemini
         if (Regex("\\b(what is the news|what's the news|latest news|today's news|tell me the news|news)\\b")
                 .containsMatchIn(lower)
         ) {
-            Events.logStep("Route", "Matched: Gemini news search", "active")
-            Events.setState(Events.UiState.THINKING, "Searching latest news…")
+            Events.setState(Events.UiState.THINKING, "Searching news...")
             Events.emitAssistantStream("", reset = true)
             val news = Brain.fetchNews(context) { sentence ->
                 Events.emitAssistantStream("$sentence ", reset = false)
-                cb.onSpeakStreamChunk(sentence)
+                if (shouldSpeakInMode(mode, false)) {
+                    Events.setState(Events.UiState.SPEAKING, "Speaking")
+                    cb.onSpeakStreamChunk(sentence)
+                }
             }
             if (news.ok) {
-                Events.logStep("Brain", "News fetched via ${news.model} (${news.apiVersion}) HTTP ${news.httpCode}", "ok")
+                Events.logStep("Action", "[${mode.label}] News ready — ${news.traceDetail}", "ok")
                 Events.addChat("assistant", news.text)
             } else {
-                replyInstant(news.text, cb, news.text, isError = true)
+                reply(news.text, news.traceDetail, stage = "Action", isError = true)
             }
             return
         }
 
-        // 16. Set reminder / alarm / calendar event (always reads back date & time!)
+        // 21. Reminder / alarm / calendar event (always reads back date & time)
         if (Regex("\\b(set a reminder|remind me|set an alarm|create reminder|calendar event|schedule)\\b")
                 .containsMatchIn(lower)
         ) {
-            handleReminder(context, text, lower, cb)
+            handleReminder(context, text, lower, ::reply)
             return
         }
 
-        // 17. General fast streaming Gemini chat
-        Events.logStep("Route", "Sending to fast Gemini model (streaming)", "active")
-        Events.setState(Events.UiState.THINKING, "Thinking…")
+        // 22. Fast streaming Gemini conversation (3.5-flash-lite -> 3.5-flash -> non-2.5 discovered)
+        val isEmergency = EMERGENCY_PATTERN.containsMatchIn(text)
+        Events.setState(Events.UiState.THINKING, "Thinking")
         Events.emitAssistantStream("", reset = true)
         var firstChunkLogged = false
         val startMs = System.currentTimeMillis()
         val result = Brain.askStreaming(
             context = context,
             prompt = text,
-            onDelta = { delta ->
-                Events.emitAssistantStream(delta, reset = false)
-            },
+            mode = mode,
+            onDelta = { delta -> Events.emitAssistantStream(delta, reset = false) },
             onSentence = { sentence ->
                 if (!firstChunkLogged) {
                     firstChunkLogged = true
                     val ttft = System.currentTimeMillis() - startMs
-                    Events.logStep("Speak", "First sentence ready in ${ttft}ms — speaking now", "ok")
-                    Events.setState(Events.UiState.SPEAKING, "Speaking…")
+                    Events.logStep("Action", "[${mode.label}] First speech ready in ${ttft}ms", "active")
                 }
-                cb.onSpeakStreamChunk(sentence)
+                if (shouldSpeakInMode(mode, isEmergency)) {
+                    Events.setState(Events.UiState.SPEAKING, "Speaking")
+                    cb.onSpeakStreamChunk(sentence)
+                }
             }
         )
         if (result.ok) {
             val totalMs = System.currentTimeMillis() - startMs
-            Events.logStep(
-                "Brain",
-                "Done via ${result.model} (${result.apiVersion}) HTTP ${result.httpCode} in ${totalMs}ms",
-                "ok"
-            )
+            Events.logStep("Action", "[${mode.label}] ${result.traceDetail} (${totalMs}ms)", "ok")
             Events.addChat("assistant", result.text)
         } else {
-            replyInstant(result.text, cb, result.text, isError = true)
+            // Exact model + HTTP code ONLY in Live Pipeline Trace; spoken error in plain words ONCE!
+            reply(
+                spokenText = result.text,
+                traceDetail = result.traceDetail,
+                stage = "Action",
+                isError = true
+            )
         }
+    }
+
+    private fun handleVolumeCommand(
+        context: Context,
+        lower: String,
+        target: Adb.TargetPhone,
+        reply: (String, String, String, Boolean, Boolean) -> Unit
+    ): Boolean {
+        if (!lower.contains("volume") && lower != "mute" && lower != "unmute") return false
+
+        val audio = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        val maxVol = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
+        val curVol = audio.getStreamVolume(AudioManager.STREAM_MUSIC)
+
+        val setMatch = Regex("volume\\s+(?:to\\s+|at\\s+|level\\s+)?(\\d{1,2})").find(lower)
+        val newVol = when {
+            lower.contains("max volume") || lower.contains("full volume") -> maxVol
+            lower.contains("mute") || lower.contains("volume zero") -> 0
+            setMatch != null -> setMatch.groupValues[1].toInt().coerceIn(0, maxVol)
+            Regex("\\b(increase|up|raise|higher|louder|turn up|boost)\\b").containsMatchIn(lower) ->
+                (curVol + 2).coerceIn(0, maxVol)
+            Regex("\\b(decrease|down|lower|quieter|turn down|reduce)\\b").containsMatchIn(lower) ->
+                (curVol - 2).coerceIn(0, maxVol)
+            Regex("\\b(what is|check|current)\\b").containsMatchIn(lower) -> {
+                reply("Volume is now at level $curVol of $maxVol.", "Read volume level $curVol/$maxVol", "Action", false, false)
+                return true
+            }
+            else -> return false
+        }
+
+        // Apply directly on Phone 1 immediately for instant feedback, AND send ADB command if slot configured
+        if (target == Adb.TargetPhone.PHONE_1) {
+            try {
+                audio.setStreamVolume(AudioManager.STREAM_MUSIC, newVol, 0)
+            } catch (_: Exception) {
+            }
+        }
+        val adbSlotSet = when (target) {
+            Adb.TargetPhone.PHONE_1 -> Prefs.getPhone1AdbId(context).isNotEmpty()
+            Adb.TargetPhone.PHONE_2 -> Prefs.getPhone2AdbId(context).isNotEmpty()
+        }
+        if (adbSlotSet) {
+            val r = Adb.setVolume(context, newVol, maxVol, target)
+            val trace = r.command.ifEmpty { r.message }
+            reply("Volume is now at level $newVol of $maxVol.", trace, "Action", !r.ok && target == Adb.TargetPhone.PHONE_2, false)
+        } else if (target == Adb.TargetPhone.PHONE_1) {
+            reply(
+                "Volume is now at level $newVol of $maxVol.",
+                "Local AudioManager set stream 3 to level $newVol/$maxVol",
+                "Action",
+                false,
+                false
+            )
+        } else {
+            reply("Phone 2 ADB ID is not set. Add it in Ultron Settings.", "Phone 2 ADB ID missing", "Action", true, false)
+        }
+        return true
+    }
+
+    private fun handleBrightnessCommand(
+        context: Context,
+        lower: String,
+        target: Adb.TargetPhone,
+        reply: (String, String, String, Boolean, Boolean) -> Unit
+    ): Boolean {
+        if (!lower.contains("brightness")) return false
+
+        val cur = try {
+            Settings.System.getInt(context.contentResolver, Settings.System.SCREEN_BRIGHTNESS)
+        } catch (_: Exception) {
+            128
+        }
+        val setMatch = Regex("brightness\\s+(?:to\\s+|at\\s+|level\\s+)?(\\d{1,3})").find(lower)
+        val newLevel = when {
+            setMatch != null -> setMatch.groupValues[1].toInt().coerceIn(0, 255)
+            Regex("\\b(max|full)\\b").containsMatchIn(lower) -> 255
+            Regex("\\b(min|lowest|dim)\\b").containsMatchIn(lower) -> 15
+            Regex("\\b(increase|up|raise|higher|brighter|turn up)\\b").containsMatchIn(lower) ->
+                (cur + 40).coerceIn(0, 255)
+            Regex("\\b(decrease|down|lower|darker|turn down|reduce)\\b").containsMatchIn(lower) ->
+                (cur - 40).coerceIn(0, 255)
+            else -> {
+                reply("Brightness is now at level $cur of 255.", "Read brightness level $cur/255", "Action", false, false)
+                return true
+            }
+        }
+
+        val r = Adb.setBrightness(context, newLevel, target)
+        val trace = r.command.ifEmpty { r.message }
+        val spoken = if (r.ok) "Brightness is now at level $newLevel of 255." else r.message
+        reply(spoken, trace, "Action", !r.ok, false)
+        return true
+    }
+
+    private fun setMode(
+        context: Context,
+        newMode: Events.Mode,
+        reply: (String, String) -> Unit
+    ) {
+        Prefs.setMode(context, newMode)
+        Events.setMode(newMode)
+        reply(newMode.statusLine, "Switched mode to ${newMode.label}")
+    }
+
+    private fun shouldSpeakInMode(mode: Events.Mode, isEmergency: Boolean): Boolean = when (mode) {
+        Events.Mode.CLASS -> false
+        Events.Mode.GAME -> isEmergency
+        Events.Mode.NORMAL,
+        Events.Mode.PROFESSIONAL,
+        Events.Mode.FRIEND -> true
     }
 
     fun confirmPendingById(context: Context, id: String, cb: Callbacks) {
@@ -295,7 +516,11 @@ object Router {
         UltronAccessibility.disarmSend()
         Events.setPending(null)
         if (cb != null) {
-            replyInstant("Cancelled.", cb, "Owner cancelled pending action")
+            Events.logStep("Action", "[${Events.currentMode.label}] Cancelled pending action", "warn")
+            Events.addChat("assistant", "Cancelled.")
+            if (shouldSpeakInMode(Events.currentMode, false)) {
+                cb.onSpeakStreamChunk("Cancelled.")
+            }
         }
     }
 
@@ -305,29 +530,17 @@ object Router {
         pendingOp = null
         pendingOpId = null
         Events.setPending(null)
+        val mode = Events.currentMode
+
+        fun finish(msg: String, trace: String, isError: Boolean = false) {
+            Events.logStep("Action", "[${mode.label}] $trace", if (isError) "error" else "ok")
+            Events.addChat("assistant", msg)
+            if (shouldSpeakInMode(mode, false)) cb.onSpeakStreamChunk(msg)
+        }
 
         when (op) {
-            is PendingOp.WhatsApp -> {
-                try {
-                    val encoded = URLEncoder.encode(op.message, "UTF-8")
-                    val uri = Uri.parse("https://wa.me/${op.phoneDigits}?text=$encoded")
-                    val intent = Intent(Intent.ACTION_VIEW, uri).apply {
-                        setPackage("com.whatsapp")
-                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    }
-                    UltronAccessibility.armWhatsAppSend(15_000L)
-                    context.startActivity(intent)
-                    val note = if (UltronAccessibility.isEnabled()) {
-                        "Opening WhatsApp to send your message to ${op.name}."
-                    } else {
-                        "Opening WhatsApp with your message to ${op.name}. Turn on Ultron Send Helper in Accessibility for auto-send."
-                    }
-                    replyInstant(note, cb, "Launched wa.me for ${op.name}")
-                } catch (e: Exception) {
-                    UltronAccessibility.disarmSend()
-                    replyInstant("Could not open WhatsApp: ${e.message}", cb, "WhatsApp error", isError = true)
-                }
-            }
+            is PendingOp.WhatsApp -> launchWhatsApp(context, op.name, op.phoneDigits, op.message, ::finish)
+            is PendingOp.FriendReply -> launchWhatsApp(context, op.contactName, op.phoneDigits, op.replyText, ::finish)
 
             is PendingOp.FileShare -> {
                 try {
@@ -350,55 +563,96 @@ object Router {
                         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                     }
                     context.startActivity(chooser)
-                    replyInstant(
-                        "Opening share sheet for ${op.file.name} to ${op.contactName}.",
-                        cb,
-                        "Shared ${op.file.name}"
-                    )
+                    finish("Opening share sheet for ${op.file.name} to ${op.contactName}.", "Shared ${op.file.name}")
                 } catch (e: Exception) {
-                    replyInstant("Could not share file: ${e.message}", cb, "File share error", isError = true)
+                    finish("Could not share that file right now.", "File share error: ${e.message}", isError = true)
                 }
             }
 
             is PendingOp.TermuxCmd -> {
                 val r = Adb.runTermuxCommand(context, op.command)
-                replyInstant(r.message, cb, "Termux: ${op.command}", isError = !r.ok)
+                finish(r.message, "Termux: ${op.command}", isError = !r.ok)
             }
         }
     }
 
-    private fun handleWhatsAppRequest(context: Context, name: String, message: String, cb: Callbacks) {
+    private fun launchWhatsApp(
+        context: Context,
+        name: String,
+        digits: String,
+        message: String,
+        finish: (String, String, Boolean) -> Unit
+    ) {
+        try {
+            val encoded = URLEncoder.encode(message, "UTF-8")
+            val uri = Uri.parse("https://wa.me/$digits?text=$encoded")
+            val intent = Intent(Intent.ACTION_VIEW, uri).apply {
+                setPackage("com.whatsapp")
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            UltronAccessibility.armWhatsAppSend(15_000L)
+            context.startActivity(intent)
+            val note = if (UltronAccessibility.isEnabled()) {
+                "Opening WhatsApp to send your message to $name."
+            } else {
+                "Opening WhatsApp for $name. Enable Ultron Send Helper in Accessibility for auto-send."
+            }
+            finish(note, "Launched wa.me for $name", false)
+        } catch (e: Exception) {
+            UltronAccessibility.disarmSend()
+            finish("Could not open WhatsApp on this phone.", "WhatsApp error: ${e.message}", true)
+        }
+    }
+
+    private fun handleWhatsAppRequest(
+        context: Context,
+        name: String,
+        message: String,
+        isFriendDraft: Boolean,
+        reply: (String, String, String, Boolean, Boolean) -> Unit
+    ) {
         val contact = findContact(context, name)
         if (contact == null) {
-            replyInstant("I couldn't find a phone number for $name in your contacts.", cb, "Contact not found: $name", isError = true)
+            reply("I couldn't find a phone number for $name in your contacts.", "Contact not found: $name", "Action", true, false)
             return
         }
         val digits = normalizePhoneDigits(contact.second)
         val id = UUID.randomUUID().toString()
         pendingOpId = id
-        pendingOp = PendingOp.WhatsApp(contact.first, digits, message)
+        pendingOp = if (isFriendDraft) {
+            PendingOp.FriendReply(contact.first, digits, message)
+        } else {
+            PendingOp.WhatsApp(contact.first, digits, message)
+        }
+        val title = if (isFriendDraft) "Approve Friend Mode reply to ${contact.first}?" else "Send WhatsApp to ${contact.first}?"
         Events.setPending(
             Events.PendingConfirmation(
                 id = id,
-                title = "Send WhatsApp to ${contact.first}?",
+                title = title,
                 detail = "Number: +$digits\nMessage: \"$message\"",
-                kind = "whatsapp"
+                kind = if (isFriendDraft) "friend_reply" else "whatsapp"
             )
         )
-        replyInstant(
+        reply(
             "Ready to send a WhatsApp message to ${contact.first} saying: $message. Should I send it?",
-            cb,
-            "Waiting for confirmation to message ${contact.first}"
+            "Confirmation required before sending to ${contact.first}",
+            "Security",
+            false,
+            false
         )
     }
 
-    private fun handleFileShareRequest(context: Context, name: String, cb: Callbacks) {
+    private fun handleFileShareRequest(
+        context: Context,
+        name: String,
+        reply: (String, String, String, Boolean, Boolean) -> Unit
+    ) {
         val downloadsDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
         val newest = downloadsDir?.listFiles()
             ?.filter { it.isFile }
             ?.maxByOrNull { it.lastModified() }
         if (newest == null) {
-            replyInstant("I couldn't find any files in Downloads (or storage permission is missing).", cb, "Downloads empty/inaccessible", isError = true)
+            reply("I couldn't find any files in Downloads.", "Downloads empty or permission missing", "Action", true, false)
             return
         }
         val contact = findContact(context, name)
@@ -415,27 +669,33 @@ object Router {
                 kind = "file_share"
             )
         )
-        replyInstant(
+        reply(
             "I found ${newest.name} in Downloads to send to $displayName. Should I open the share sheet?",
-            cb,
-            "Waiting for confirmation to share ${newest.name}"
+            "Confirmation required to share ${newest.name}",
+            "Security",
+            false,
+            false
         )
     }
 
-    private fun handleClaudeToTermux(context: Context, cb: Callbacks) {
+    private fun handleClaudeToTermux(
+        context: Context,
+        reply: (String, String, String, Boolean, Boolean) -> Unit
+    ) {
         if (!Events.isAppInForeground) {
-            replyInstant(
-                "Open Ultron first so I can safely read the clipboard while the app is in the foreground.",
-                cb,
-                "Blocked background clipboard read",
-                isError = true
+            reply(
+                "Open Ultron first so I can read the clipboard safely.",
+                "Blocked background clipboard read (Android restriction)",
+                "Security",
+                true,
+                false
             )
             return
         }
         val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         val clipText = cm.primaryClip?.getItemAt(0)?.coerceToText(context)?.toString()?.trim().orEmpty()
         if (clipText.isEmpty()) {
-            replyInstant("Your clipboard is empty. Copy the command from Claude first.", cb, "Clipboard empty", isError = true)
+            reply("Your clipboard is empty. Copy the command from Claude first.", "Clipboard empty", "Action", true, false)
             return
         }
         val id = UUID.randomUUID().toString()
@@ -449,21 +709,30 @@ object Router {
                 kind = "termux"
             )
         )
-        replyInstant(
-            "I found this command on the clipboard: $clipText. Confirm before I run it in Termux.",
-            cb,
-            "Waiting for Termux run confirmation"
+        reply(
+            "I copied this command: $clipText. Confirm before I run it in Termux.",
+            "Waiting for confirmation to run Termux command",
+            "Security",
+            false,
+            false
         )
     }
 
-    private fun handleDictionaryCommands(context: Context, text: String, lower: String, cb: Callbacks): Boolean {
+    private fun handleDictionaryCommands(
+        context: Context,
+        text: String,
+        lower: String,
+        reply: (String, String, String, Boolean, Boolean) -> Unit
+    ): Boolean {
         val db = UltronDb.get(context)
         if (lower.contains("make a new dictionary") || lower.contains("create a dictionary") || lower.contains("new dictionary")) {
             val words = db.listWords()
-            replyInstant(
-                "Your custom dictionary is ready with ${words.size} saved words. Say 'add' followed by a word or name to save it.",
-                cb,
-                "Dictionary ready (${words.size} words)"
+            reply(
+                "Your custom dictionary is ready with ${words.size} saved words. Say add followed by a word or name to save it.",
+                "Dictionary ready (${words.size} words)",
+                "Action",
+                false,
+                false
             )
             return true
         }
@@ -472,7 +741,7 @@ object Router {
             val word = addMatch.groupValues[1].trim().trim('"', '\'', '.')
             val ok = db.addWord(word)
             val msg = if (ok) "Added $word to your dictionary." else "$word is already in your dictionary."
-            replyInstant(msg, cb, msg)
+            reply(msg, msg, "Action", false, false)
             return true
         }
         val removeMatch = Regex("(?:remove|delete)\\s+(.+?)\\s+from\\s+(?:my\\s+|the\\s+)?dictionary", RegexOption.IGNORE_CASE).find(text)
@@ -480,23 +749,27 @@ object Router {
             val word = removeMatch.groupValues[1].trim().trim('"', '\'', '.')
             val ok = db.removeWord(word)
             val msg = if (ok) "Removed $word from your dictionary." else "$word was not in your dictionary."
-            replyInstant(msg, cb, msg)
+            reply(msg, msg, "Action", false, false)
             return true
         }
         if (lower.contains("list dictionary") || lower.contains("read dictionary") || lower.contains("show dictionary")) {
             val words = db.listWords()
             val msg = if (words.isEmpty()) "Your dictionary is empty." else "Your dictionary has: ${words.joinToString(", ")}."
-            replyInstant(msg, cb, msg)
+            reply(msg, msg, "Action", false, false)
             return true
         }
         return false
     }
 
-    private fun handleReminder(context: Context, text: String, lower: String, cb: Callbacks) {
+    private fun handleReminder(
+        context: Context,
+        text: String,
+        lower: String,
+        reply: (String, String, String, Boolean, Boolean) -> Unit
+    ) {
         val cal = Calendar.getInstance()
         val now = Calendar.getInstance()
 
-        // Parse simple relative or clock times
         var hasTime = false
         val inMin = Regex("in\\s+(\\d+)\\s+minute").find(lower)
         val inHr = Regex("in\\s+(\\d+)\\s+hour").find(lower)
@@ -507,10 +780,7 @@ object Router {
             cal.add(Calendar.HOUR_OF_DAY, inHr.groupValues[1].toInt())
             hasTime = true
         }
-
-        if (lower.contains("tomorrow")) {
-            cal.add(Calendar.DAY_OF_YEAR, 1)
-        }
+        if (lower.contains("tomorrow")) cal.add(Calendar.DAY_OF_YEAR, 1)
 
         val clockMatch = Regex("(?:at\\s+)?(\\d{1,2})(?::(\\d{2}))?\\s*(am|pm)?").find(lower)
         if (!hasTime && clockMatch != null) {
@@ -523,9 +793,7 @@ object Router {
                 cal.set(Calendar.HOUR_OF_DAY, hour)
                 cal.set(Calendar.MINUTE, minute)
                 cal.set(Calendar.SECOND, 0)
-                if (cal.before(now) && !lower.contains("tomorrow")) {
-                    cal.add(Calendar.DAY_OF_YEAR, 1)
-                }
+                if (cal.before(now) && !lower.contains("tomorrow")) cal.add(Calendar.DAY_OF_YEAR, 1)
                 hasTime = true
             }
         }
@@ -554,7 +822,7 @@ object Router {
                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 }
                 context.startActivity(alarmIntent)
-                replyInstant("Alarm set for $label on $readBack.", cb, "Alarm: $readBack")
+                reply("Alarm set for $label on $readBack.", "Alarm created: $readBack", "Action", false, false)
             } else {
                 val calIntent = Intent(Intent.ACTION_INSERT).apply {
                     data = CalendarContract.Events.CONTENT_URI
@@ -564,11 +832,22 @@ object Router {
                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 }
                 context.startActivity(calIntent)
-                replyInstant("Reminder ready: $label on $readBack.", cb, "Calendar event: $readBack")
+                reply("Reminder ready: $label on $readBack.", "Calendar event created: $readBack", "Action", false, false)
             }
         } catch (e: Exception) {
-            replyInstant("Couldn't create reminder for $readBack: ${e.message}", cb, "Reminder error", isError = true)
+            reply("Could not create the reminder for $readBack.", "Reminder error: ${e.message}", "Action", true, false)
         }
+    }
+
+    private fun readBattery(context: Context): Pair<Int, Boolean> {
+        val intent = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        val level = intent?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
+        val scale = intent?.getIntExtra(BatteryManager.EXTRA_SCALE, 100) ?: 100
+        val status = intent?.getIntExtra(BatteryManager.EXTRA_STATUS, -1) ?: -1
+        val pct = if (level >= 0 && scale > 0) (level * 100) / scale else 0
+        val charging = status == BatteryManager.BATTERY_STATUS_CHARGING ||
+            status == BatteryManager.BATTERY_STATUS_FULL
+        return pct to charging
     }
 
     private fun resolveAppPackage(context: Context, query: String): String? {
@@ -586,9 +865,7 @@ object Router {
             "instagram" to "com.instagram.android",
             "spotify" to "com.spotify.music"
         )
-        shortcuts[q]?.let { pkg ->
-            if (isInstalled(context, pkg)) return pkg
-        }
+        shortcuts[q]?.let { pkg -> if (isInstalled(context, pkg)) return pkg }
         val pm = context.packageManager
         val launchIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
         val apps = pm.queryIntentActivities(launchIntent, 0)
@@ -638,7 +915,6 @@ object Router {
 
     private fun normalizePhoneDigits(raw: String): String {
         val digits = raw.filter { it.isDigit() }
-        // Default 10-digit Indian mobile numbers to +91 if no country code
         return if (digits.length == 10) "91$digits" else digits
     }
 
@@ -663,11 +939,4 @@ object Router {
     private fun isCancelPhrase(lower: String): Boolean =
         Regex("^(no|nope|cancel|don't|do not|stop|abort|never mind)\\b")
             .containsMatchIn(lower)
-
-    private fun replyInstant(text: String, cb: Callbacks, stepDetail: String, isError: Boolean = false) {
-        Events.logStep("Action", stepDetail, if (isError) "error" else "ok")
-        Events.addChat("assistant", text)
-        Events.setState(Events.UiState.SPEAKING, "Speaking…")
-        cb.onSpeakStreamChunk(text)
-    }
 }

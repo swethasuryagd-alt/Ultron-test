@@ -16,15 +16,17 @@ object Prefs {
     private const val KEY_PREFERRED_MODEL = "preferred_gemini_model"
     private const val KEY_PREFERRED_API_VER = "preferred_gemini_api_ver"
     private const val KEY_DISCOVERED_MODELS = "discovered_gemini_models"
+    private const val KEY_MODE = "ultron_mode"
+    private const val KEY_VOICE_PITCH = "voice_pitch"
+    private const val KEY_VOICE_RATE = "voice_rate"
+    private const val KEY_AUTO_SCROLL = "auto_scroll"
 
     const val DEFAULT_CALL_MESSAGE = "Please come to the canteen"
+    const val DEFAULT_VOICE_PITCH = 0.85f
+    const val DEFAULT_VOICE_RATE = 1.04f
 
     private fun prefs(context: Context): SharedPreferences =
         context.applicationContext.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
-
-    var geminiApiKey: String
-        get() = error("Use getGeminiApiKey(context)")
-        set(_) = error("Use setGeminiApiKey(context, value)")
 
     fun getGeminiApiKey(context: Context): String =
         prefs(context).getString(KEY_GEMINI_API_KEY, "")?.trim().orEmpty()
@@ -57,7 +59,7 @@ object Prefs {
         prefs(context).edit().putString(KEY_CALL_MESSAGE, cleaned).apply()
     }
 
-    /** On by default (Requirement 21). */
+    /** On by default (Requirement 31). */
     fun isFingerprintRequiredForSettings(context: Context): Boolean =
         prefs(context).getBoolean(KEY_REQUIRE_FINGERPRINT, true)
 
@@ -79,13 +81,17 @@ object Prefs {
         prefs(context).edit().putBoolean(KEY_USER_STOPPED, stopped).apply()
     }
 
-    fun getPreferredModel(context: Context): String =
-        prefs(context).getString(KEY_PREFERRED_MODEL, "").orEmpty()
+    fun getPreferredModel(context: Context): String {
+        val m = prefs(context).getString(KEY_PREFERRED_MODEL, "").orEmpty()
+        // Never remember or reuse a 2.5 model (Google returns 404)
+        return if (m.contains("2.5", ignoreCase = true)) "" else m
+    }
 
     fun getPreferredApiVersion(context: Context): String =
         prefs(context).getString(KEY_PREFERRED_API_VER, "").orEmpty()
 
     fun setPreferredModel(context: Context, model: String, apiVersion: String) {
+        if (model.contains("2.5", ignoreCase = true)) return
         prefs(context).edit()
             .putString(KEY_PREFERRED_MODEL, model)
             .putString(KEY_PREFERRED_API_VER, apiVersion)
@@ -97,5 +103,39 @@ object Prefs {
 
     fun setDiscoveredModelsSummary(context: Context, summary: String) {
         prefs(context).edit().putString(KEY_DISCOVERED_MODELS, summary).apply()
+    }
+
+    fun getMode(context: Context): Events.Mode {
+        val raw = prefs(context).getString(KEY_MODE, Events.Mode.NORMAL.name)
+        return try {
+            Events.Mode.valueOf(raw ?: Events.Mode.NORMAL.name)
+        } catch (_: Exception) {
+            Events.Mode.NORMAL
+        }
+    }
+
+    fun setMode(context: Context, mode: Events.Mode) {
+        prefs(context).edit().putString(KEY_MODE, mode.name).apply()
+    }
+
+    fun getVoicePitch(context: Context): Float =
+        prefs(context).getFloat(KEY_VOICE_PITCH, DEFAULT_VOICE_PITCH).coerceIn(0.5f, 1.3f)
+
+    fun setVoicePitch(context: Context, pitch: Float) {
+        prefs(context).edit().putFloat(KEY_VOICE_PITCH, pitch.coerceIn(0.5f, 1.3f)).apply()
+    }
+
+    fun getVoiceRate(context: Context): Float =
+        prefs(context).getFloat(KEY_VOICE_RATE, DEFAULT_VOICE_RATE).coerceIn(0.6f, 1.6f)
+
+    fun setVoiceRate(context: Context, rate: Float) {
+        prefs(context).edit().putFloat(KEY_VOICE_RATE, rate.coerceIn(0.6f, 1.6f)).apply()
+    }
+
+    fun isAutoScroll(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_AUTO_SCROLL, true)
+
+    fun setAutoScroll(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_AUTO_SCROLL, enabled).apply()
     }
 }

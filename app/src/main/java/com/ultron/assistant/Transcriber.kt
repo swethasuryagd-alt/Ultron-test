@@ -6,28 +6,27 @@ import java.io.ByteArrayOutputStream
 import kotlin.math.min
 
 /**
- * Transcribes 16-bit mono PCM audio (16 kHz) into text using discovered Gemini models.
- * - Splits long audio into <= 22-second chunks (0.4s overlap) to avoid payload/timeout errors.
- * - Uses raised timeouts (25s connect, 90s read) for long commands.
- * - Injects custom dictionary words from SQLite to improve recognition of names/terms.
- * - Returns plain-language errors including exact model, API version, and HTTP status code.
+ * Transcribes 16-bit mono PCM audio (16 kHz) via Gemini (never SpeechRecognizer, zero start beep).
+ * - Splits long audio into <= 22s chunks with 0.4s overlap.
+ * - Uses raised timeouts (25s connect, 90s read).
+ * - Separates plain spoken message (`text`) from exact model+HTTP `traceDetail`.
  */
 object Transcriber {
 
     private const val SAMPLE_RATE = VoiceProfile.SAMPLE_RATE
-    private const val MAX_CHUNK_SAMPLES = SAMPLE_RATE * 22 // 22 seconds per chunk
+    private const val MAX_CHUNK_SAMPLES = SAMPLE_RATE * 22
     private const val OVERLAP_SAMPLES = (SAMPLE_RATE * 0.4).toInt()
 
     data class Result(
         val ok: Boolean,
-        val text: String,
-        val chunksProcessed: Int = 0,
-        val modelUsed: String = ""
+        val text: String,          // Transcript or plain-language error
+        val traceDetail: String = "", // Exact model, API version, HTTP code
+        val chunksProcessed: Int = 0
     )
 
     fun transcribe(context: Context, pcm: ShortArray): Result {
         if (pcm.isEmpty()) {
-            return Result(false, "No audio was captured. Try speaking a bit louder.")
+            return Result(false, "I didn't hear any clear audio.", "Empty PCM buffer")
         }
 
         val words = UltronDb.get(context).listWords()
@@ -40,13 +39,13 @@ object Transcriber {
 
         val chunks = splitIntoChunks(pcm)
         val transcripts = mutableListOf<String>()
-        var lastModel = ""
+        var lastTrace = ""
 
         for ((idx, chunk) in chunks.withIndex()) {
             if (chunks.size > 1) {
                 Events.logStep(
                     "Transcribe",
-                    "Transcribing chunk ${idx + 1} of ${chunks.size} (${chunk.size / SAMPLE_RATE}s)…",
+                    "Sending chunk ${idx + 1}/${chunks.size} (${chunk.size / SAMPLE_RATE}s)…",
                     "active"
                 )
             }
@@ -60,14 +59,14 @@ object Transcriber {
                 readTimeoutMs = 90_000
             )
             if (!resp.ok) {
-                val friendly = if (chunks.size > 1) {
-                    "Chunk ${idx + 1}/${chunks.size} failed. ${resp.text}"
+                val trace = if (chunks.size > 1) {
+                    "Chunk ${idx + 1}/${chunks.size}: ${resp.traceDetail}"
                 } else {
-                    resp.text
+                    resp.traceDetail
                 }
-                return Result(false, friendly, idx, resp.model)
+                return Result(false, resp.text, trace, idx)
             }
-            lastModel = "${resp.model} (${resp.apiVersion})"
+            lastTrace = resp.traceDetail
             val clean = resp.text.trim().trim('"', '\'')
             if (clean.isNotEmpty()) {
                 transcripts.add(clean)
@@ -76,9 +75,9 @@ object Transcriber {
 
         val combined = transcripts.joinToString(" ").replace(Regex("\\s+"), " ").trim()
         return if (combined.isEmpty()) {
-            Result(false, "Heard audio, but no clear words were detected.", chunks.size, lastModel)
+            Result(false, "Heard sound, but no clear words were detected.", lastTrace, chunks.size)
         } else {
-            Result(true, combined, chunks.size, lastModel)
+            Result(true, combined, lastTrace, chunks.size)
         }
     }
 
@@ -95,24 +94,20 @@ object Transcriber {
         return chunks
     }
 
-    /** Encode 16-bit mono PCM into a standard RIFF WAVE byte array. */
     fun pcm16ToWav(pcm: ShortArray, sampleRate: Int): ByteArray {
         val dataBytes = pcm.size * 2
         val out = ByteArrayOutputStream(44 + dataBytes)
-        // RIFF header
         out.write("RIFF".toByteArray())
         writeIntLE(out, 36 + dataBytes)
         out.write("WAVE".toByteArray())
-        // fmt chunk
         out.write("fmt ".toByteArray())
-        writeIntLE(out, 16) // PCM chunk size
-        writeShortLE(out, 1) // AudioFormat PCM
-        writeShortLE(out, 1) // Mono
+        writeIntLE(out, 16)
+        writeShortLE(out, 1)
+        writeShortLE(out, 1)
         writeIntLE(out, sampleRate)
-        writeIntLE(out, sampleRate * 2) // ByteRate
-        writeShortLE(out, 2) // BlockAlign
-        writeShortLE(out, 16) // BitsPerSample
-        // data chunk
+        writeIntLE(out, sampleRate * 2)
+        writeShortLE(out, 2)
+        writeShortLE(out, 16)
         out.write("data".toByteArray())
         writeIntLE(out, dataBytes)
         for (s in pcm) {

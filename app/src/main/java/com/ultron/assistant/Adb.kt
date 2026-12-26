@@ -9,6 +9,14 @@ import androidx.core.content.ContextCompat
  * Dispatches ADB commands through Termux RUN_COMMAND exclusively to the owner's
  * saved Phone 1 or Phone 2 ADB ID.
  *
+ * Supported ADB shell commands:
+ *  - Screen on:   input keyevent KEYCODE_WAKEUP
+ *  - Screen off:  input keyevent KEYCODE_SLEEP
+ *  - Close app:   am force-stop <package>
+ *  - Open app:    monkey -p <package> -c android.intent.category.LAUNCHER 1
+ *  - Volume:      cmd media_session volume --stream 3 --set <level>
+ *  - Brightness:  settings put system screen_brightness <0-255>
+ *
  * Strictly forbids:
  *  - controlling any ADB device ID not configured in Settings
  *  - unlocking the phone, entering PIN/passwords, or disabling lockscreen
@@ -56,29 +64,49 @@ object Adb {
 
     fun closeApp(context: Context, packageName: String, target: TargetPhone = TargetPhone.PHONE_1): Result {
         if (!SAFE_PACKAGE.matches(packageName)) {
-            return Result(false, "Invalid app package name: $packageName")
+            return Result(false, "Invalid app package name.")
         }
         return runAdbShell(context, target, "am force-stop $packageName", "Closed $packageName")
     }
 
     fun openApp(context: Context, packageName: String, target: TargetPhone = TargetPhone.PHONE_1): Result {
         if (!SAFE_PACKAGE.matches(packageName)) {
-            return Result(false, "Invalid app package name: $packageName")
-        }
-        if (packageName == context.packageName) {
-            // Never launch Ultron Settings via ADB shortcut; only normal app launch
-            return runAdbShell(
-                context,
-                target,
-                "monkey -p $packageName -c android.intent.category.LAUNCHER 1",
-                "Opened Ultron"
-            )
+            return Result(false, "Invalid app package name.")
         }
         return runAdbShell(
             context,
             target,
             "monkey -p $packageName -c android.intent.category.LAUNCHER 1",
             "Opened $packageName"
+        )
+    }
+
+    fun setVolume(
+        context: Context,
+        level: Int,
+        maxLevel: Int,
+        target: TargetPhone = TargetPhone.PHONE_1
+    ): Result {
+        val clamped = level.coerceIn(0, maxLevel)
+        return runAdbShell(
+            context,
+            target,
+            "cmd media_session volume --stream 3 --set $clamped",
+            "Volume is now at level $clamped of $maxLevel"
+        )
+    }
+
+    fun setBrightness(
+        context: Context,
+        level: Int,
+        target: TargetPhone = TargetPhone.PHONE_1
+    ): Result {
+        val clamped = level.coerceIn(0, 255)
+        return runAdbShell(
+            context,
+            target,
+            "settings put system screen_brightness $clamped",
+            "Brightness is now at level $clamped of 255"
         )
     }
 
@@ -97,14 +125,13 @@ object Adb {
         if (deviceId.isEmpty()) {
             return Result(
                 false,
-                "$slotLabel ADB ID is not set. Open Settings and enter your own $slotLabel ADB ID."
+                "$slotLabel ADB ID is not set. Add it in Ultron Settings."
             )
         }
         if (!SAFE_ADB_ID.matches(deviceId)) {
             return Result(false, "$slotLabel ADB ID contains invalid characters.")
         }
 
-        // Strict safety check: never unlock phone, type passwords, or bypass Settings lock
         val lower = shellCommand.lowercase()
         for (blocked in BLOCKED_PATTERNS) {
             if (lower.contains(blocked.lowercase())) {
@@ -115,23 +142,21 @@ object Adb {
             }
         }
 
-        // Verify the target is strictly one of the owner's saved ADB IDs
         val p1 = Prefs.getPhone1AdbId(context)
         val p2 = Prefs.getPhone2AdbId(context)
         if (deviceId != p1 && deviceId != p2) {
-            return Result(false, "Blocked: ADB device is not registered in Ultron Settings.")
+            return Result(false, "Blocked: ADB device is not saved in Ultron Settings.")
         }
 
         val fullCmd = "adb -s $deviceId shell $shellCommand"
         val sent = dispatchToTermux(context, fullCmd, background = true)
         return if (sent.ok) {
-            Result(true, "$successLabel on $slotLabel ($deviceId).", fullCmd)
+            Result(true, "$successLabel.", fullCmd)
         } else {
             Result(false, sent.message, fullCmd)
         }
     }
 
-    /** Executes a user-confirmed command in Termux foreground session. */
     fun runTermuxCommand(context: Context, command: String): Result {
         val trimmed = command.trim()
         if (trimmed.isEmpty()) return Result(false, "Command is empty.")
@@ -140,7 +165,7 @@ object Adb {
             if (lower.contains(blocked.lowercase())) {
                 return Result(
                     false,
-                    "Blocked: Ultron cannot run lockscreen/password/Settings-bypass commands."
+                    "Blocked: Ultron cannot run lockscreen, password, or Settings-bypass commands."
                 )
             }
         }
@@ -154,7 +179,7 @@ object Adb {
 
     private fun dispatchToTermux(context: Context, command: String, background: Boolean): Result {
         if (!isTermuxInstalled(context)) {
-            return Result(false, "Termux is not installed. Install Termux and Termux:API to run ADB commands.")
+            return Result(false, "Termux is not installed on this phone.")
         }
         val hasPerm = ContextCompat.checkSelfPermission(
             context, "com.termux.permission.RUN_COMMAND"
@@ -162,7 +187,7 @@ object Adb {
         if (!hasPerm) {
             return Result(
                 false,
-                "Termux RUN_COMMAND permission is not granted. Enable external apps in Termux (allow-external-apps=true) and grant permission in Android Settings."
+                "Termux RUN_COMMAND permission is not granted."
             )
         }
         return try {
@@ -177,7 +202,7 @@ object Adb {
             context.startService(intent)
             Result(true, "Dispatched to Termux", command)
         } catch (e: Exception) {
-            Result(false, "Could not start Termux RUN_COMMAND: ${e.message ?: "unknown error"}", command)
+            Result(false, "Could not reach Termux right now.", command)
         }
     }
 

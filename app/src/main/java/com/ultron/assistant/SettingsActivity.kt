@@ -74,8 +74,8 @@ class SettingsActivity : AppCompatActivity() {
             unlocked = true
             buildUi()
         } else {
-            // Show blank dark screen while verifying fingerprint
-            setContentView(View(this).apply { setBackgroundColor(Color.parseColor("#090C12")) })
+            // Show blank black screen while verifying fingerprint
+            setContentView(View(this).apply { setBackgroundColor(Color.parseColor("#000000")) })
             BiometricGate.promptToOpenSettings(
                 activity = this,
                 onAuthorized = {
@@ -98,7 +98,7 @@ class SettingsActivity : AppCompatActivity() {
 
     private fun buildUi() {
         val scroll = ScrollView(this).apply {
-            setBackgroundColor(Color.parseColor("#090C12"))
+            setBackgroundColor(Color.parseColor("#000000"))
             isFillViewport = true
         }
         rootContainer = LinearLayout(this).apply {
@@ -453,16 +453,16 @@ class SettingsActivity : AppCompatActivity() {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(16), dp(14), dp(16), dp(16))
             background = GradientDrawable().apply {
-                setColor(Color.parseColor("#111827"))
+                setColor(Color.parseColor("#0A0A0A"))
                 cornerRadius = dp(14).toFloat()
-                setStroke(dp(1), Color.parseColor("#1F2937"))
+                setStroke(dp(1), Color.parseColor("#FF1E2D"))
             }
         }
         val heading = TextView(this).apply {
             text = title
             textSize = 15f
             typeface = Typeface.DEFAULT_BOLD
-            setTextColor(Color.parseColor("#38BDF8"))
+            setTextColor(Color.parseColor("#FFD400"))
             setPadding(0, 0, 0, dp(8))
         }
         card.addView(heading)
@@ -473,38 +473,38 @@ class SettingsActivity : AppCompatActivity() {
     private fun makeLabel(text: String): TextView = TextView(this).apply {
         this.text = text
         textSize = 13f
-        setTextColor(Color.parseColor("#94A3B8"))
+        setTextColor(Color.parseColor("#FFD400"))
         setPadding(0, 0, 0, dp(4))
     }
 
     private fun makeHint(text: String): TextView = TextView(this).apply {
         this.text = text
         textSize = 12f
-        setTextColor(Color.parseColor("#94A3B8"))
+        setTextColor(Color.parseColor("#CBD5E1"))
         setLineSpacing(0f, 1.25f)
     }
 
     private fun makeInput(hint: String, value: String): EditText = EditText(this).apply {
         this.hint = hint
         setText(value)
-        setTextColor(Color.parseColor("#F8FAFC"))
-        setHintTextColor(Color.parseColor("#64748B"))
+        setTextColor(Color.parseColor("#FFFFFF"))
+        setHintTextColor(Color.parseColor("#6B7280"))
         textSize = 14f
         setPadding(dp(12), dp(10), dp(12), dp(10))
         background = GradientDrawable().apply {
-            setColor(Color.parseColor("#0B1120"))
+            setColor(Color.parseColor("#111111"))
             cornerRadius = dp(10).toFloat()
-            setStroke(dp(1), Color.parseColor("#334155"))
+            setStroke(dp(1), Color.parseColor("#B91C1C"))
         }
     }
 
     private fun makePrimaryButton(label: String): Button = Button(this).apply {
         text = label
         isAllCaps = false
-        setTextColor(Color.parseColor("#061019"))
+        setTextColor(Color.parseColor("#000000"))
         typeface = Typeface.DEFAULT_BOLD
         background = GradientDrawable().apply {
-            setColor(Color.parseColor("#38BDF8"))
+            setColor(Color.parseColor("#FFD400"))
             cornerRadius = dp(10).toFloat()
         }
     }
@@ -512,11 +512,11 @@ class SettingsActivity : AppCompatActivity() {
     private fun makeSecondaryButton(label: String): Button = Button(this).apply {
         text = label
         isAllCaps = false
-        setTextColor(Color.parseColor("#E2E8F0"))
+        setTextColor(Color.parseColor("#FFD400"))
         background = GradientDrawable().apply {
-            setColor(Color.parseColor("#1E293B"))
+            setColor(Color.parseColor("#16080A"))
             cornerRadius = dp(10).toFloat()
-            setStroke(dp(1), Color.parseColor("#334155"))
+            setStroke(dp(1), Color.parseColor("#FF1E2D"))
         }
     }
 

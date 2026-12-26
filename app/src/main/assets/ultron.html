@@ -6,25 +6,24 @@
 <title>Ultron</title>
 <style>
   :root {
-    --bg: #090c12;
-    --panel: #111827;
-    --panel-alt: #0d1422;
-    --border: #1f2937;
-    --text: #f3f4f6;
-    --muted: #94a3b8;
-    --accent: #38bdf8;
-    --accent-glow: rgba(56, 189, 248, 0.45);
-    --pulse: #22d3ee;
-    --warn: #f59e0b;
-    --err: #ef4444;
-    --ok: #10b981;
+    --bg: #000000;
+    --panel: #0a0a0a;
+    --panel-2: #12090a;
+    --red: #ff1e2d;
+    --red-dim: #7f1018;
+    --yellow: #ffd400;
+    --yellow-dim: #7a6500;
+    --text: #fff8e7;
+    --muted: #b8b0a0;
+    --ok: #ffd400;
+    --err: #ff3b47;
   }
 
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 
   html, body {
     margin: 0; padding: 0; height: 100%;
-    background: radial-gradient(circle at 50% 15%, #111e33 0%, var(--bg) 55%);
+    background: #000000;
     color: var(--text);
     font-family: system-ui, -apple-system, Roboto, "Segoe UI", sans-serif;
     overflow: hidden;
@@ -32,367 +31,664 @@
 
   .app {
     display: flex; flex-direction: column; height: 100%;
+    background:
+      radial-gradient(circle at 50% 18%, rgba(255, 30, 45, 0.16) 0%, transparent 45%),
+      radial-gradient(circle at 50% 42%, rgba(255, 212, 0, 0.08) 0%, transparent 50%),
+      #000000;
   }
 
   /* Header */
   header {
     display: flex; align-items: center; justify-content: space-between;
-    padding: 12px 14px;
-    border-bottom: 1px solid var(--border);
-    background: rgba(9, 12, 18, 0.86);
+    padding: 8px 12px;
+    border-bottom: 1.5px solid var(--red);
+    box-shadow: 0 2px 12px rgba(255, 30, 45, 0.25);
+    background: #000000;
+    z-index: 10;
   }
-  .header-left, .header-right { display: flex; align-items: center; gap: 10px; }
+  .header-left, .header-right { display: flex; align-items: center; gap: 8px; }
   .icon-btn {
-    width: 38px; height: 38px; border-radius: 10px;
-    border: 1px solid var(--border);
-    background: var(--panel); color: var(--text);
-    font-size: 18px; display: flex; align-items: center; justify-content: center;
+    width: 34px; height: 34px; border-radius: 8px;
+    border: 1.5px solid var(--yellow);
+    background: #0d0d0d; color: var(--yellow);
+    font-size: 16px; display: flex; align-items: center; justify-content: center;
     cursor: pointer;
+    box-shadow: 0 0 8px rgba(255, 212, 0, 0.22);
   }
-  .icon-btn:active { transform: scale(0.95); }
-  .brand { font-weight: 700; letter-spacing: 0.14em; font-size: 15px; color: var(--accent); }
-  .pill {
-    font-size: 11px; padding: 4px 8px; border-radius: 999px;
-    background: #132238; color: #7dd3fc; border: 1px solid #1e3a5f;
+  .icon-btn:active { transform: scale(0.94); }
+  .brand {
+    font-weight: 900; letter-spacing: 0.22em; font-size: 16px;
+    color: var(--yellow);
+    text-shadow: 0 0 10px rgba(255, 30, 45, 0.85), 0 0 4px rgba(255, 212, 0, 0.65);
+  }
+  .mode-pill {
+    font-size: 10px; font-weight: 800; letter-spacing: 0.08em;
+    padding: 4px 8px; border-radius: 999px;
+    border: 1px solid var(--red); color: var(--yellow);
+    background: #140507;
   }
 
-  /* Reactor Ring Stage above the mic */
-  .stage {
-    display: flex; flex-direction: column; align-items: center;
-    padding: 14px 12px 8px;
-    position: relative;
+  /* Views */
+  .view { flex: 1; display: none; flex-direction: column; overflow: hidden; }
+  .view.active { display: flex; }
+
+  /* HOME VIEW */
+  .home-scroll {
+    flex: 1; overflow-y: auto; padding: 6px 10px 8px;
+    display: flex; flex-direction: column; gap: 7px;
   }
+
+  /* Ultron figure in top half */
+  .hero {
+    display: flex; flex-direction: column; align-items: center;
+    padding-top: 2px;
+    border: 1px solid rgba(255, 30, 45, 0.45);
+    border-radius: 14px;
+    background: linear-gradient(180deg, rgba(255, 30, 45, 0.08) 0%, #000000 72%);
+    box-shadow: inset 0 0 22px rgba(255, 30, 45, 0.16), 0 0 14px rgba(255, 212, 0, 0.08);
+    padding-bottom: 8px;
+  }
+  .ultron-svg {
+    width: 146px; height: 118px;
+    filter: drop-shadow(0 0 10px rgba(255, 30, 45, 0.65));
+  }
+  .ultron-eyes {
+    animation: eyeGlow 2.4s ease-in-out infinite;
+  }
+  @keyframes eyeGlow {
+    0%, 100% { opacity: 0.88; }
+    50% { opacity: 1; }
+  }
+
+  /* Red-and-yellow mic ring above the mic */
   .ring-wrap {
     position: relative;
-    width: 142px; height: 142px;
+    width: 108px; height: 108px;
+    margin-top: -12px;
     display: flex; align-items: center; justify-content: center;
   }
   .ring-outer {
     position: absolute; inset: 0; border-radius: 50%;
-    border: 3px solid rgba(56, 189, 248, 0.25);
-    border-top-color: var(--accent);
-    border-right-color: var(--pulse);
-    box-shadow: 0 0 22px rgba(56, 189, 248, 0.18);
-    transition: transform 0.08s linear, border-color 0.2s, box-shadow 0.2s;
+    border: 4px solid var(--red);
+    border-top-color: var(--yellow);
+    border-right-color: var(--yellow);
+    box-shadow: 0 0 18px rgba(255, 30, 45, 0.55), inset 0 0 12px rgba(255, 212, 0, 0.35);
+    transition: transform 0.08s linear, box-shadow 0.2s, border-color 0.2s;
   }
   .ring-mid {
-    position: absolute; inset: 14px; border-radius: 50%;
-    border: 2px dashed rgba(56, 189, 248, 0.35);
-    transition: transform 0.1s linear, border-color 0.2s;
+    position: absolute; inset: 11px; border-radius: 50%;
+    border: 2.5px dashed var(--yellow);
+    opacity: 0.85;
   }
   .ring-core {
-    width: 78px; height: 78px; border-radius: 50%;
-    border: 1px solid rgba(56, 189, 248, 0.5);
-    background: radial-gradient(circle, rgba(56, 189, 248, 0.28) 0%, #0b1628 70%);
-    display: flex; flex-direction: column; align-items: center; justify-content: center;
-    cursor: pointer; z-index: 2;
-    box-shadow: 0 0 18px rgba(56, 189, 248, 0.25);
-    transition: transform 0.08s ease, background 0.2s, box-shadow 0.2s;
+    width: 62px; height: 62px; border-radius: 50%;
+    border: 2px solid var(--yellow);
+    background: radial-gradient(circle, rgba(255, 30, 45, 0.55) 0%, #090304 74%);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 24px; cursor: pointer; z-index: 2;
+    box-shadow: 0 0 16px rgba(255, 30, 45, 0.55);
   }
-  .mic-icon { font-size: 26px; line-height: 1; }
+  .ring-core:active { transform: scale(0.93); }
+
   .state-label {
-    margin-top: 8px;
-    font-size: 15px; font-weight: 600; letter-spacing: 0.04em;
-    color: var(--accent);
+    margin-top: 4px; font-size: 15px; font-weight: 800; letter-spacing: 0.06em;
+    color: var(--yellow);
+    text-shadow: 0 0 8px rgba(255, 212, 0, 0.45);
   }
-  .state-detail {
-    font-size: 11px; color: var(--muted);
-    max-width: 92%; text-align: center;
-    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-    margin-top: 2px;
+  .mode-status-line {
+    font-size: 11px; color: #f8d4d7; margin-top: 2px; text-align: center; padding: 0 8px;
   }
 
-  /* State animations */
-  .state-LISTENING .ring-outer { animation: spinSlow 6s linear infinite, breathe 2.8s ease-in-out infinite; }
-  .state-LISTENING .ring-mid { animation: spinRev 9s linear infinite; }
+  /* Ring state animations */
+  .state-LISTENING .ring-outer { animation: spinSlow 5s linear infinite; }
+  .state-LISTENING .ring-mid { animation: spinRev 8s linear infinite; }
 
   .state-HEARD_YOU .ring-outer {
-    border-color: #22d3ee;
-    box-shadow: 0 0 36px rgba(34, 211, 238, 0.72);
-    animation: pulseStrong 0.6s ease-in-out infinite;
+    border-color: var(--yellow);
+    border-bottom-color: var(--red);
+    box-shadow: 0 0 32px rgba(255, 212, 0, 0.9), 0 0 18px rgba(255, 30, 45, 0.8);
+    animation: pulseStrong 0.5s ease-in-out infinite;
   }
-  .state-HEARD_YOU .state-label { color: #22d3ee; }
+  .state-HEARD_YOU .state-label { color: #fff275; }
 
   .state-THINKING .ring-outer {
-    border-color: transparent;
-    border-top-color: #f59e0b;
-    border-bottom-color: #38bdf8;
-    animation: spinFast 0.9s linear infinite;
-    box-shadow: 0 0 28px rgba(245, 158, 11, 0.45);
+    border-color: var(--yellow);
+    border-top-color: var(--red);
+    border-bottom-color: var(--red);
+    animation: spinFast 0.75s linear infinite;
+    box-shadow: 0 0 26px rgba(255, 212, 0, 0.75);
   }
-  .state-THINKING .ring-mid { animation: spinRev 1.4s linear infinite; border-color: rgba(245, 158, 11, 0.55); }
-  .state-THINKING .state-label { color: #fbbf24; }
+  .state-THINKING .ring-mid { animation: spinRev 1.2s linear infinite; border-color: var(--red); }
 
   .state-SPEAKING .ring-outer {
-    border-color: #10b981;
-    box-shadow: 0 0 34px rgba(16, 185, 129, 0.65);
-    animation: speakWave 0.7s ease-in-out infinite;
+    border-color: var(--red);
+    border-top-color: var(--yellow);
+    border-bottom-color: var(--yellow);
+    animation: speakWave 0.6s ease-in-out infinite;
+    box-shadow: 0 0 30px rgba(255, 30, 45, 0.85), 0 0 16px rgba(255, 212, 0, 0.6);
   }
-  .state-SPEAKING .state-label { color: #34d399; }
 
   .state-STOPPED .ring-outer,
   .state-LOW_BATTERY .ring-outer {
-    border-color: #64748b; box-shadow: none;
+    border-color: #6b7280; box-shadow: none;
   }
-  .state-STOPPED .state-label,
-  .state-LOW_BATTERY .state-label { color: #f59e0b; }
 
   @keyframes spinSlow { to { transform: rotate(360deg); } }
   @keyframes spinRev { to { transform: rotate(-360deg); } }
   @keyframes spinFast { to { transform: rotate(360deg); } }
-  @keyframes breathe { 0%,100% { opacity: 0.75; } 50% { opacity: 1; } }
-  @keyframes pulseStrong { 0%,100% { transform: scale(1); } 50% { transform: scale(1.09); } }
-  @keyframes speakWave { 0%,100% { transform: scale(0.97); } 50% { transform: scale(1.07); } }
+  @keyframes pulseStrong { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.1); } }
+  @keyframes speakWave { 0%, 100% { transform: scale(0.96); } 50% { transform: scale(1.08); } }
 
-  /* Battery warning banner */
+  /* Battery warning */
   .banner {
-    margin: 0 12px 6px; padding: 8px 10px;
-    border-radius: 10px;
-    background: #271f0e; border: 1px solid #854d0e;
     display: none; align-items: center; justify-content: space-between; gap: 8px;
-    font-size: 12px; color: #fde68a;
+    padding: 7px 10px; border-radius: 10px;
+    border: 1px solid var(--yellow); background: #1a1200;
+    font-size: 11px; color: var(--yellow);
   }
   .banner button {
-    border: none; border-radius: 8px; padding: 5px 10px;
-    background: #f59e0b; color: #111827; font-weight: 700; font-size: 11px;
+    border: none; border-radius: 7px; padding: 5px 9px;
+    background: var(--yellow); color: #000; font-weight: 800; font-size: 11px;
   }
 
-  /* Pending confirmation card */
+  /* Confirmation Card */
   .confirm-card {
-    margin: 0 12px 8px; padding: 10px 12px;
-    border-radius: 12px;
-    background: #0f2136; border: 1px solid #38bdf8;
-    display: none;
+    display: none; padding: 9px 10px; border-radius: 10px;
+    border: 1.5px solid var(--yellow); background: #1a0608;
+    box-shadow: 0 0 14px rgba(255, 30, 45, 0.35);
   }
-  .confirm-title { font-size: 13px; font-weight: 700; color: #7dd3fc; }
-  .confirm-detail { font-size: 12px; color: #e2e8f0; margin: 4px 0 8px; white-space: pre-wrap; word-break: break-word; }
+  .confirm-title { font-size: 12px; font-weight: 800; color: var(--yellow); }
+  .confirm-detail { font-size: 11px; color: #fff; margin: 4px 0 7px; white-space: pre-wrap; word-break: break-word; }
   .confirm-actions { display: flex; gap: 8px; }
-  .btn-ok { flex: 1; padding: 8px; border: none; border-radius: 8px; background: #10b981; color: #052e16; font-weight: 700; }
-  .btn-cancel { flex: 1; padding: 8px; border: 1px solid #475569; border-radius: 8px; background: transparent; color: #e2e8f0; }
+  .btn-ok { flex: 1; padding: 7px; border: none; border-radius: 8px; background: var(--yellow); color: #000; font-weight: 800; }
+  .btn-cancel { flex: 1; padding: 7px; border: 1px solid var(--red); border-radius: 8px; background: #000; color: var(--red); font-weight: 700; }
 
-  /* Pipeline Trace */
+  /* Four mode tiles */
+  .modes-grid {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 7px;
+  }
+  .mode-tile {
+    padding: 10px 8px; border-radius: 10px;
+    border: 1.5px solid var(--red);
+    background: #0a0506;
+    color: var(--yellow);
+    font-size: 11px; font-weight: 800; letter-spacing: 0.06em;
+    text-align: center; cursor: pointer;
+    box-shadow: 0 0 8px rgba(255, 30, 45, 0.22);
+    transition: all 0.15s ease;
+  }
+  .mode-tile.active {
+    background: linear-gradient(135deg, #3b080d 0%, #2b2200 100%);
+    border: 2px solid var(--yellow);
+    color: #ffffff;
+    box-shadow: 0 0 16px rgba(255, 212, 0, 0.65), inset 0 0 12px rgba(255, 30, 45, 0.5);
+  }
+
+  /* Auto Scroll row */
+  .toggle-row {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 6px 10px; border-radius: 9px;
+    border: 1px solid rgba(255, 212, 0, 0.45);
+    background: #090909;
+    font-size: 12px; color: var(--yellow); font-weight: 700;
+  }
+  .toggle-switch {
+    display: flex; align-items: center; gap: 6px; cursor: pointer;
+  }
+  .switch-track {
+    width: 38px; height: 20px; border-radius: 999px;
+    border: 1.5px solid var(--red); background: #1a0608;
+    position: relative; transition: background 0.15s;
+  }
+  .switch-track.on { background: var(--yellow); border-color: var(--yellow); }
+  .switch-knob {
+    width: 14px; height: 14px; border-radius: 50%;
+    background: var(--red); position: absolute; top: 2px; left: 2px;
+    transition: transform 0.15s, background 0.15s;
+  }
+  .switch-track.on .switch-knob { transform: translateX(18px); background: #000000; }
+
+  /* Live Pipeline Trace */
   .trace-box {
-    margin: 0 12px 6px; padding: 8px 10px;
-    border-radius: 12px;
-    background: var(--panel-alt);
-    border: 1px solid var(--border);
-    max-height: 112px; overflow-y: auto;
+    border: 1.5px solid var(--red);
+    border-radius: 10px;
+    background: #050505;
+    padding: 7px 9px;
+    max-height: 132px;
+    overflow-y: auto;
+    box-shadow: inset 0 0 14px rgba(255, 30, 45, 0.12);
   }
   .trace-head {
     display: flex; justify-content: space-between; align-items: center;
-    font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase;
-    color: var(--muted); margin-bottom: 4px;
+    font-size: 10px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase;
+    color: var(--yellow); margin-bottom: 4px;
+    border-bottom: 1px solid rgba(255, 212, 0, 0.25); padding-bottom: 3px;
   }
-  .trace-item { font-size: 11px; line-height: 1.35; padding: 2px 0; color: #cbd5e1; }
-  .trace-stage { font-weight: 700; margin-right: 4px; }
-  .st-ok .trace-stage { color: var(--ok); }
-  .st-active .trace-stage { color: var(--accent); }
-  .st-warn .trace-stage { color: var(--warn); }
-  .st-error .trace-stage { color: var(--err); }
+  .trace-clear { color: var(--red); cursor: pointer; }
+  .trace-item { font-size: 11px; line-height: 1.35; padding: 2px 0; color: #f1ede4; word-break: break-word; }
+  .trace-stage { font-weight: 800; margin-right: 4px; }
+  .trace-time { font-size: 9px; color: #9c9284; margin-left: 4px; }
+  .st-ok .trace-stage { color: var(--yellow); }
+  .st-active .trace-stage { color: #ff8c42; }
+  .st-warn .trace-stage { color: #facc15; }
+  .st-error .trace-stage { color: var(--red); }
 
-  /* Chat transcript */
-  .chat {
-    flex: 1; overflow-y: auto; padding: 6px 12px 10px;
+  /* Command bar with send arrow */
+  .composer {
+    display: flex; gap: 7px; padding: 8px 10px;
+    border-top: 1px solid rgba(255, 30, 45, 0.55);
+    background: #000000;
+  }
+  .composer input {
+    flex: 1; padding: 9px 12px; border-radius: 10px;
+    border: 1.5px solid var(--yellow);
+    background: #0b0b0b; color: #ffffff; font-size: 14px; outline: none;
+  }
+  .composer input::placeholder { color: #8c8478; }
+  .send-btn {
+    width: 46px; border-radius: 10px;
+    border: 1.5px solid var(--yellow);
+    background: var(--red); color: var(--yellow);
+    font-size: 18px; font-weight: 900; cursor: pointer;
+    box-shadow: 0 0 10px rgba(255, 30, 45, 0.5);
+  }
+  .send-btn:active { transform: scale(0.94); }
+
+  /* FULL PAGE CHAT VIEW */
+  .chat-header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 9px 12px; border-bottom: 1px solid var(--yellow);
+    background: #090304;
+  }
+  .back-btn {
+    border: 1.5px solid var(--yellow); background: #000; color: var(--yellow);
+    border-radius: 8px; padding: 5px 10px; font-weight: 800; font-size: 12px; cursor: pointer;
+  }
+  .chat-title { font-weight: 800; color: var(--yellow); letter-spacing: 0.1em; font-size: 14px; }
+  .chat-messages {
+    flex: 1; overflow-y: auto; padding: 10px;
     display: flex; flex-direction: column; gap: 8px;
   }
   .msg {
-    max-width: 86%; padding: 9px 12px; border-radius: 14px;
+    max-width: 88%; padding: 9px 12px; border-radius: 12px;
     font-size: 14px; line-height: 1.4; word-wrap: break-word;
   }
   .msg.user {
-    align-self: flex-end;
-    background: #0c4a6e; color: #f0f9ff;
-    border-bottom-right-radius: 4px;
+    align-self: flex-end; background: #2d090d; border: 1px solid var(--red); color: #fff;
   }
   .msg.assistant {
-    align-self: flex-start;
-    background: var(--panel); border: 1px solid var(--border);
-    border-bottom-left-radius: 4px;
+    align-self: flex-start; background: #141100; border: 1px solid var(--yellow); color: #fff8dc;
   }
   .msg.system {
-    align-self: center; max-width: 96%;
-    font-size: 12px; color: #fbbf24;
-    background: #1f1a0d; border: 1px solid #45330b;
+    align-self: center; max-width: 96%; font-size: 12px;
+    background: #1a0608; border: 1px solid var(--red); color: var(--yellow);
   }
   .msg-time { display: block; font-size: 9px; opacity: 0.65; margin-top: 3px; text-align: right; }
 
-  /* Input bar */
-  .composer {
-    display: flex; gap: 8px; padding: 10px 12px;
-    border-top: 1px solid var(--border);
-    background: rgba(9, 12, 18, 0.94);
+  /* MORE VIEW (Voice Pitch Panel) */
+  .more-scroll {
+    flex: 1; overflow-y: auto; padding: 12px;
+    display: flex; flex-direction: column; gap: 10px;
   }
-  .composer input {
-    flex: 1; padding: 10px 12px; border-radius: 12px;
-    border: 1px solid var(--border);
-    background: var(--panel); color: var(--text); font-size: 14px;
-    outline: none;
+  .panel {
+    border: 1.5px solid var(--red); border-radius: 12px;
+    background: #0a0607; padding: 12px;
+    box-shadow: 0 0 12px rgba(255, 30, 45, 0.18);
   }
-  .composer button {
-    padding: 0 16px; border-radius: 12px; border: none;
-    background: var(--accent); color: #061019; font-weight: 700; font-size: 14px;
+  .panel h3 {
+    margin: 0 0 8px; font-size: 14px; color: var(--yellow);
+    letter-spacing: 0.08em; text-transform: uppercase;
+  }
+  .slider-row { margin: 8px 0; }
+  .slider-label {
+    display: flex; justify-content: space-between;
+    font-size: 12px; color: #f5ebd1; margin-bottom: 4px;
+  }
+  input[type="range"] {
+    width: 100%; accent-color: var(--yellow);
+  }
+  .panel-btn {
+    width: 100%; padding: 10px; margin-top: 8px;
+    border-radius: 9px; border: 1.5px solid var(--yellow);
+    background: var(--red); color: var(--yellow);
+    font-weight: 800; font-size: 13px; cursor: pointer;
+  }
+  .panel-btn.alt {
+    background: #111; color: var(--yellow); border-color: var(--red);
+  }
+  .info-lines { font-size: 12px; line-height: 1.6; color: #e7e0d2; }
+
+  /* Bottom Bar: Home, Chat, Settings, More */
+  .bottom-bar {
+    display: grid; grid-template-columns: repeat(4, 1fr);
+    border-top: 1.5px solid var(--red);
+    background: #000000;
+    padding: 5px 4px 7px;
+  }
+  .tab-btn {
+    border: none; background: transparent; color: #a89f8d;
+    display: flex; flex-direction: column; align-items: center; gap: 2px;
+    font-size: 10px; font-weight: 800; letter-spacing: 0.05em;
+    padding: 4px 2px; cursor: pointer;
+  }
+  .tab-btn .tab-ico { font-size: 17px; }
+  .tab-btn.active {
+    color: var(--yellow);
+    text-shadow: 0 0 8px rgba(255, 212, 0, 0.7);
   }
 
   /* Slide-out Menu Drawer */
   .drawer-backdrop {
-    position: fixed; inset: 0; background: rgba(0,0,0,0.6);
-    display: none; z-index: 50;
+    position: fixed; inset: 0; background: rgba(0, 0, 0, 0.78);
+    display: none; z-index: 40;
   }
   .drawer {
-    position: fixed; top: 0; left: 0; bottom: 0; width: 260px;
-    background: #0d1422; border-right: 1px solid var(--border);
-    padding: 18px 14px; transform: translateX(-100%);
-    transition: transform 0.2s ease; z-index: 51;
-    display: flex; flex-direction: column; gap: 10px;
+    position: fixed; top: 0; left: 0; bottom: 0; width: 258px;
+    background: #090304; border-right: 1.5px solid var(--yellow);
+    padding: 16px 12px; transform: translateX(-100%);
+    transition: transform 0.2s ease; z-index: 41;
+    display: flex; flex-direction: column; gap: 9px;
   }
   .drawer.open { transform: translateX(0); }
-  .drawer-title { font-size: 16px; font-weight: 700; color: var(--accent); margin-bottom: 6px; }
+  .drawer-title { font-weight: 900; color: var(--yellow); letter-spacing: 0.14em; font-size: 15px; margin-bottom: 4px; }
   .drawer-btn {
-    width: 100%; text-align: left; padding: 11px 12px;
-    border-radius: 10px; border: 1px solid var(--border);
-    background: var(--panel); color: var(--text); font-size: 14px;
+    padding: 10px 12px; border-radius: 9px; text-align: left;
+    border: 1.5px solid var(--red); background: #000; color: var(--yellow);
+    font-weight: 700; font-size: 13px; cursor: pointer;
   }
-  .drawer-status { font-size: 12px; color: var(--muted); margin-top: auto; line-height: 1.5; }
+  .drawer-meta { margin-top: auto; font-size: 11px; color: var(--muted); line-height: 1.55; }
 </style>
 </head>
 <body>
-<div class="app state-IDLE" id="appRoot">
+<div class="app state-LISTENING" id="appRoot">
   <header>
     <div class="header-left">
       <button class="icon-btn" id="menuBtn" aria-label="Menu">☰</button>
       <span class="brand">ULTRON</span>
     </div>
     <div class="header-right">
-      <span class="pill" id="voiceBadge">Voice: Checking</span>
-      <button class="icon-btn" id="settingsBtn" aria-label="Settings">⚙</button>
+      <span class="mode-pill" id="headerModePill">NORMAL</span>
+      <button class="icon-btn" id="gearSettingsBtn" aria-label="Settings">⚙</button>
     </div>
   </header>
 
-  <section class="stage">
-    <div class="ring-wrap">
-      <div class="ring-outer" id="ringOuter"></div>
-      <div class="ring-mid" id="ringMid"></div>
-      <div class="ring-core" id="micBtn" title="Tap to start or stop listening">
-        <span class="mic-icon">🎙</span>
+  <!-- HOME VIEW -->
+  <section class="view active" id="viewHome">
+    <div class="home-scroll" id="homeScroll">
+      <div class="hero">
+        <!-- Futuristic Ultron figure silhouette (black, red & yellow neon) -->
+        <svg class="ultron-svg" viewBox="0 0 200 160" xmlns="http://www.w3.org/2000/svg" aria-label="Ultron figure">
+          <!-- Shoulders / chest armor -->
+          <path d="M22,155 L42,118 L72,106 L100,114 L128,106 L158,118 L178,155 Z" fill="#0d0d0d" stroke="#ff1e2d" stroke-width="2.5"/>
+          <path d="M56,155 L76,126 L100,136 L124,126 L144,155" fill="none" stroke="#ffd400" stroke-width="2"/>
+          <circle cx="100" cy="140" r="8" fill="#ff1e2d" stroke="#ffd400" stroke-width="2"/>
+          <!-- Neck struts -->
+          <rect x="88" y="96" width="24" height="16" rx="4" fill="#111" stroke="#ff1e2d" stroke-width="2"/>
+          <!-- Helmet / head -->
+          <path d="M62,72 L56,46 L72,18 L100,10 L128,18 L144,46 L138,72 L122,98 L100,106 L78,98 Z" fill="#141414" stroke="#ffd400" stroke-width="2.5"/>
+          <!-- Inner red neon plating -->
+          <path d="M74,26 L100,18 L126,26 L132,48 L122,82 L100,94 L78,82 L68,48 Z" fill="#090909" stroke="#ff1e2d" stroke-width="1.8"/>
+          <!-- Antenna crests -->
+          <path d="M56,46 L42,32 L46,66 L58,68" fill="#0f0f0f" stroke="#ffd400" stroke-width="2"/>
+          <path d="M144,46 L158,32 L154,66 L142,68" fill="#0f0f0f" stroke="#ffd400" stroke-width="2"/>
+          <!-- Forehead ridge -->
+          <path d="M88,22 L100,48 L112,22" fill="none" stroke="#ffd400" stroke-width="2"/>
+          <!-- Glowing red eyes -->
+          <g class="ultron-eyes">
+            <polygon points="73,53 93,59 90,66 74,60" fill="#ff1e2d" stroke="#ffd400" stroke-width="1"/>
+            <polygon points="127,53 107,59 110,66 126,60" fill="#ff1e2d" stroke="#ffd400" stroke-width="1"/>
+            <!-- Jaw glow -->
+            <path d="M78,76 L100,82 L122,76 L118,86 L100,91 L82,86 Z" fill="#3a0308" stroke="#ff1e2d" stroke-width="1.5"/>
+            <line x1="87" y1="79" x2="87" y2="87" stroke="#ffd400" stroke-width="1.8"/>
+            <line x1="94" y1="81" x2="94" y2="89" stroke="#ffd400" stroke-width="1.8"/>
+            <line x1="100" y1="82" x2="100" y2="90" stroke="#ffd400" stroke-width="1.8"/>
+            <line x1="106" y1="81" x2="106" y2="89" stroke="#ffd400" stroke-width="1.8"/>
+            <line x1="113" y1="79" x2="113" y2="87" stroke="#ffd400" stroke-width="1.8"/>
+          </g>
+        </svg>
+
+        <!-- Red-and-yellow mic ring above the mic -->
+        <div class="ring-wrap">
+          <div class="ring-outer" id="ringOuter"></div>
+          <div class="ring-mid" id="ringMid"></div>
+          <div class="ring-core" id="micBtn" title="Tap to start or stop listening">🎙</div>
+        </div>
+        <div class="state-label" id="stateLabel">Listening...</div>
+        <div class="mode-status-line" id="modeStatusLine">Normal mode — voice and text active</div>
+      </div>
+
+      <div class="banner" id="batteryBanner">
+        <span>Exempt Ultron from battery optimisation so listening stays on.</span>
+        <button id="batteryBtn">Settings</button>
+      </div>
+
+      <div class="confirm-card" id="confirmCard">
+        <div class="confirm-title" id="confirmTitle"></div>
+        <div class="confirm-detail" id="confirmDetail"></div>
+        <div class="confirm-actions">
+          <button class="btn-ok" id="confirmOkBtn">Confirm</button>
+          <button class="btn-cancel" id="confirmCancelBtn">Cancel</button>
+        </div>
+      </div>
+
+      <!-- Four Mode Tiles -->
+      <div class="modes-grid">
+        <button class="mode-tile" id="modeGame" data-mode="GAME">GAME MODE</button>
+        <button class="mode-tile" id="modeClass" data-mode="CLASS">CLASS MODE</button>
+        <button class="mode-tile" id="modeProfessional" data-mode="PROFESSIONAL">PROFESSIONAL MODE</button>
+        <button class="mode-tile" id="modeFriend" data-mode="FRIEND">FRIEND MODE</button>
+      </div>
+
+      <!-- Auto Scroll Toggle -->
+      <div class="toggle-row">
+        <span>Auto Scroll</span>
+        <div class="toggle-switch" id="autoScrollToggle" role="switch" aria-checked="true">
+          <span id="autoScrollText">ON</span>
+          <div class="switch-track on" id="autoScrollTrack">
+            <div class="switch-knob"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Live Pipeline Trace Panel -->
+      <div class="trace-box" id="traceBox">
+        <div class="trace-head">
+          <span>Live Pipeline Trace</span>
+          <span class="trace-clear" id="clearTraceBtn">Clear</span>
+        </div>
+        <div id="traceList">
+          <div class="trace-item st-active"><span class="trace-stage">Input:</span> Waiting for voice or command...</div>
+        </div>
       </div>
     </div>
-    <div class="state-label" id="stateLabel">Idle</div>
-    <div class="state-detail" id="stateDetail">Tap mic or speak — background listening stays on</div>
+
+    <!-- Command Bar with Send Arrow -->
+    <form class="composer" id="chatForm">
+      <input type="text" id="chatInput" placeholder="Enter command for Ultron..." autocomplete="off" />
+      <button type="submit" class="send-btn" id="sendArrowBtn" aria-label="Send">➤</button>
+    </form>
   </section>
 
-  <div class="banner" id="batteryBanner">
-    <span>Allow Ultron to ignore battery optimisation so background listening stays alive.</span>
-    <button id="batteryBtn">Settings</button>
-  </div>
-
-  <div class="confirm-card" id="confirmCard">
-    <div class="confirm-title" id="confirmTitle"></div>
-    <div class="confirm-detail" id="confirmDetail"></div>
-    <div class="confirm-actions">
-      <button class="btn-ok" id="confirmOkBtn">Confirm</button>
-      <button class="btn-cancel" id="confirmCancelBtn">Cancel</button>
+  <!-- CHAT VIEW (Full Page with Back) -->
+  <section class="view" id="viewChat">
+    <div class="chat-header">
+      <button class="back-btn" id="chatBackBtn">← Back</button>
+      <span class="chat-title">ULTRON CHAT</span>
+      <span style="width:60px;"></span>
     </div>
-  </div>
+    <div class="chat-messages" id="chatBox"></div>
+    <form class="composer" id="chatPageForm">
+      <input type="text" id="chatPageInput" placeholder="Message Ultron..." autocomplete="off" />
+      <button type="submit" class="send-btn" aria-label="Send">➤</button>
+    </form>
+  </section>
 
-  <div class="trace-box">
-    <div class="trace-head">
-      <span>Live Pipeline Trace</span>
-      <span id="clearTraceBtn" style="color:#38bdf8;cursor:pointer;">Clear</span>
+  <!-- MORE VIEW (Voice Pitch Panel) -->
+  <section class="view" id="viewMore">
+    <div class="more-scroll">
+      <div class="panel">
+        <h3>Male Voice Pitch Panel</h3>
+        <div class="slider-row">
+          <div class="slider-label"><span>Voice Pitch</span><span id="pitchValue">0.85</span></div>
+          <input type="range" id="pitchSlider" min="0.50" max="1.25" step="0.01" value="0.85" />
+        </div>
+        <div class="slider-row">
+          <div class="slider-label"><span>Speech Speed</span><span id="rateValue">1.04</span></div>
+          <input type="range" id="rateSlider" min="0.70" max="1.50" step="0.02" value="1.04" />
+        </div>
+        <button class="panel-btn" id="testVoiceBtn">Test Ultron Voice</button>
+      </div>
+
+      <div class="panel">
+        <h3>System Status</h3>
+        <div class="info-lines" id="moreStatusInfo">Loading...</div>
+        <button class="panel-btn alt" id="moreBatteryBtn">Open Battery Settings</button>
+        <button class="panel-btn alt" id="moreSettingsBtn">🔒 Open Ultron Settings (Fingerprint)</button>
+      </div>
     </div>
-    <div id="traceList">
-      <div class="trace-item st-active"><span class="trace-stage">Ready</span> Waiting for speech…</div>
-    </div>
-  </div>
+  </section>
 
-  <main class="chat" id="chatBox"></main>
-
-  <form class="composer" id="chatForm">
-    <input type="text" id="chatInput" placeholder="Type a command or ask Ultron…" autocomplete="off" />
-    <button type="submit">Send</button>
-  </form>
+  <!-- Bottom Bar: Home, Chat, Settings, More -->
+  <nav class="bottom-bar">
+    <button class="tab-btn active" id="tabHome"><span class="tab-ico">⌂</span><span>Home</span></button>
+    <button class="tab-btn" id="tabChat"><span class="tab-ico">💬</span><span>Chat</span></button>
+    <button class="tab-btn" id="tabSettings"><span class="tab-ico">⚙</span><span>Settings</span></button>
+    <button class="tab-btn" id="tabMore"><span class="tab-ico">⋯</span><span>More</span></button>
+  </nav>
 </div>
 
+<!-- Menu Drawer -->
 <div class="drawer-backdrop" id="drawerBackdrop"></div>
 <aside class="drawer" id="drawer">
   <div class="drawer-title">ULTRON MENU</div>
   <button class="drawer-btn" id="drawerSettingsBtn">🔒 Settings (Fingerprint)</button>
+  <button class="drawer-btn" id="drawerChatBtn">💬 Full Chat View</button>
+  <button class="drawer-btn" id="drawerMoreBtn">🎛 Voice Pitch Panel</button>
   <button class="drawer-btn" id="drawerBatteryBtn">🔋 Battery Settings</button>
   <button class="drawer-btn" id="drawerToggleMicBtn">🎙 Toggle Listening</button>
-  <div class="drawer-status" id="drawerStatus">Loading status…</div>
+  <div class="drawer-meta" id="drawerStatus">Loading...</div>
 </aside>
 
 <script>
 (function () {
-  const appRoot = document.getElementById('appRoot');
-  const ringOuter = document.getElementById('ringOuter');
-  const micBtn = document.getElementById('micBtn');
-  const stateLabel = document.getElementById('stateLabel');
-  const stateDetail = document.getElementById('stateDetail');
-  const traceList = document.getElementById('traceList');
-  const chatBox = document.getElementById('chatBox');
-  const chatForm = document.getElementById('chatForm');
-  const chatInput = document.getElementById('chatInput');
-  const batteryBanner = document.getElementById('batteryBanner');
-  const voiceBadge = document.getElementById('voiceBadge');
-  const confirmCard = document.getElementById('confirmCard');
-  const confirmTitle = document.getElementById('confirmTitle');
-  const confirmDetail = document.getElementById('confirmDetail');
-  const drawer = document.getElementById('drawer');
-  const drawerBackdrop = document.getElementById('drawerBackdrop');
-  const drawerStatus = document.getElementById('drawerStatus');
+  var appRoot = document.getElementById('appRoot');
+  var ringOuter = document.getElementById('ringOuter');
+  var micBtn = document.getElementById('micBtn');
+  var stateLabel = document.getElementById('stateLabel');
+  var modeStatusLine = document.getElementById('modeStatusLine');
+  var headerModePill = document.getElementById('headerModePill');
+  var batteryBanner = document.getElementById('batteryBanner');
+  var confirmCard = document.getElementById('confirmCard');
+  var confirmTitle = document.getElementById('confirmTitle');
+  var confirmDetail = document.getElementById('confirmDetail');
+  var traceBox = document.getElementById('traceBox');
+  var traceList = document.getElementById('traceList');
+  var chatBox = document.getElementById('chatBox');
+  var chatForm = document.getElementById('chatForm');
+  var chatInput = document.getElementById('chatInput');
+  var chatPageForm = document.getElementById('chatPageForm');
+  var chatPageInput = document.getElementById('chatPageInput');
+  var autoScrollToggle = document.getElementById('autoScrollToggle');
+  var autoScrollTrack = document.getElementById('autoScrollTrack');
+  var autoScrollText = document.getElementById('autoScrollText');
+  var pitchSlider = document.getElementById('pitchSlider');
+  var pitchValue = document.getElementById('pitchValue');
+  var rateSlider = document.getElementById('rateSlider');
+  var rateValue = document.getElementById('rateValue');
+  var moreStatusInfo = document.getElementById('moreStatusInfo');
+  var drawer = document.getElementById('drawer');
+  var drawerBackdrop = document.getElementById('drawerBackdrop');
+  var drawerStatus = document.getElementById('drawerStatus');
 
-  let currentPendingId = null;
-  let streamEl = null;
+  var viewHome = document.getElementById('viewHome');
+  var viewChat = document.getElementById('viewChat');
+  var viewMore = document.getElementById('viewMore');
+  var tabHome = document.getElementById('tabHome');
+  var tabChat = document.getElementById('tabChat');
+  var tabSettings = document.getElementById('tabSettings');
+  var tabMore = document.getElementById('tabMore');
+
+  var modeTiles = [
+    document.getElementById('modeGame'),
+    document.getElementById('modeClass'),
+    document.getElementById('modeProfessional'),
+    document.getElementById('modeFriend')
+  ];
+
+  var autoScroll = true;
+  var currentPendingId = null;
+  var streamEl = null;
+
+  function safeCall(fn) {
+    try {
+      if (window.Ultron) return fn(window.Ultron);
+    } catch (e) {}
+    return null;
+  }
+
+  function escapeHtml(s) {
+    return String(s || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function showView(name) {
+    viewHome.classList.toggle('active', name === 'home');
+    viewChat.classList.toggle('active', name === 'chat');
+    viewMore.classList.toggle('active', name === 'more');
+    tabHome.classList.toggle('active', name === 'home');
+    tabChat.classList.toggle('active', name === 'chat');
+    tabMore.classList.toggle('active', name === 'more');
+    tabSettings.classList.remove('active');
+    if (name === 'chat' && autoScroll) {
+      chatBox.scrollTop = chatBox.scrollHeight;
+    }
+    if (name === 'more') {
+      refreshStatus();
+    }
+  }
 
   function setDrawer(open) {
     drawer.classList.toggle('open', open);
     drawerBackdrop.style.display = open ? 'block' : 'none';
   }
 
-  function safeCall(fn) {
-    try { if (window.Ultron) return fn(window.Ultron); } catch (e) {}
+  function applyAutoScroll(enabled) {
+    autoScroll = !!enabled;
+    autoScrollTrack.classList.toggle('on', autoScroll);
+    autoScrollText.textContent = autoScroll ? 'ON' : 'OFF';
+    autoScrollToggle.setAttribute('aria-checked', autoScroll ? 'true' : 'false');
   }
 
-  document.getElementById('settingsBtn').onclick = () => safeCall(u => u.openSettings());
-  document.getElementById('drawerSettingsBtn').onclick = () => { setDrawer(false); safeCall(u => u.openSettings()); };
-  document.getElementById('menuBtn').onclick = () => { setDrawer(true); refreshStatus(); };
-  drawerBackdrop.onclick = () => setDrawer(false);
-  document.getElementById('batteryBtn').onclick = () => safeCall(u => u.openBatterySettings());
-  document.getElementById('drawerBatteryBtn').onclick = () => { setDrawer(false); safeCall(u => u.openBatterySettings()); };
-  document.getElementById('drawerToggleMicBtn').onclick = () => { setDrawer(false); safeCall(u => u.toggleListening()); };
-  micBtn.onclick = () => safeCall(u => u.toggleListening());
-  document.getElementById('clearTraceBtn').onclick = () => {
-    traceList.innerHTML = '';
-    safeCall(u => u.clearSteps());
-  };
+  function applyMode(modeName, modeLabel, modeStatus) {
+    var m = (modeName || 'NORMAL').toUpperCase();
+    headerModePill.textContent = modeLabel || (m === 'NORMAL' ? 'NORMAL' : m + ' MODE');
+    if (modeStatus) modeStatusLine.textContent = modeStatus;
+    modeTiles.forEach(function (tile) {
+      tile.classList.toggle('active', tile.getAttribute('data-mode') === m);
+    });
+  }
 
-  document.getElementById('confirmOkBtn').onclick = () => {
-    if (currentPendingId) safeCall(u => u.confirmPending(currentPendingId));
-  };
-  document.getElementById('confirmCancelBtn').onclick = () => {
-    safeCall(u => u.cancelPending());
-  };
-
-  chatForm.onsubmit = (e) => {
-    e.preventDefault();
-    const txt = chatInput.value.trim();
-    if (!txt) return;
-    chatInput.value = '';
-    if (txt.toLowerCase() === 'open settings' || txt.toLowerCase() === 'settings') {
-      safeCall(u => u.openSettings());
-      return;
-    }
-    safeCall(u => u.sendText(txt));
-  };
+  function applyState(state, label) {
+    var s = state || 'LISTENING';
+    var known = ['IDLE', 'LISTENING', 'HEARD_YOU', 'THINKING', 'SPEAKING', 'STOPPED', 'LOW_BATTERY'];
+    known.forEach(function (k) { appRoot.classList.remove('state-' + k); });
+    appRoot.classList.add('state-' + s);
+    stateLabel.textContent = label || (s === 'LISTENING' ? 'Listening...' : s);
+  }
 
   function appendStep(step) {
-    const div = document.createElement('div');
+    var div = document.createElement('div');
     div.className = 'trace-item st-' + (step.status || 'ok');
-    div.innerHTML = '<span class="trace-stage">' + escapeHtml(step.stage) + ':</span> ' +
-      escapeHtml(step.detail) + ' <span style="opacity:0.55;font-size:9px;">' + escapeHtml(step.time || '') + '</span>';
+    div.innerHTML =
+      '<span class="trace-stage">' + escapeHtml(step.stage) + ':</span> ' +
+      escapeHtml(step.detail) +
+      '<span class="trace-time">' + escapeHtml(step.time || '') + '</span>';
     traceList.appendChild(div);
-    while (traceList.children.length > 30) traceList.removeChild(traceList.firstChild);
-    traceList.parentElement.scrollTop = traceList.parentElement.scrollHeight;
+    while (traceList.children.length > 50) traceList.removeChild(traceList.firstChild);
+    if (autoScroll) traceBox.scrollTop = traceBox.scrollHeight;
   }
 
   function appendChat(msg) {
@@ -400,55 +696,139 @@
       streamEl.remove();
       streamEl = null;
     }
-    const div = document.createElement('div');
+    var div = document.createElement('div');
     div.className = 'msg ' + (msg.role || 'assistant');
     div.innerHTML = escapeHtml(msg.text) + '<span class="msg-time">' + escapeHtml(msg.time || '') + '</span>';
     chatBox.appendChild(div);
-    chatBox.scrollTop = chatBox.scrollHeight;
+    if (autoScroll) chatBox.scrollTop = chatBox.scrollHeight;
   }
 
-  function escapeHtml(s) {
-    return String(s || '')
-      .replace(/&/g, '&amp;').replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-  }
-
-  function applyState(state, label, detail) {
-    appRoot.className = 'app state-' + (state || 'IDLE');
-    stateLabel.textContent = label || state || 'Idle';
-    if (detail !== undefined) stateDetail.textContent = detail || '';
+  function sendCommandText(inputEl) {
+    var txt = inputEl.value.trim();
+    if (!txt) return;
+    inputEl.value = '';
+    if (txt.toLowerCase() === 'open settings' || txt.toLowerCase() === 'settings') {
+      safeCall(function (u) { u.openSettings(); });
+      return;
+    }
+    safeCall(function (u) { u.sendText(txt); });
   }
 
   function applyStatus(st) {
     if (!st) return;
-    voiceBadge.textContent = st.voiceEnrolled ? 'Owner Locked' : 'Voice Open';
     batteryBanner.style.display = st.batteryExempt ? 'none' : 'flex';
-    drawerStatus.innerHTML =
+    applyMode(st.mode, st.modeLabel, st.modeStatus);
+    if (typeof st.autoScroll === 'boolean') applyAutoScroll(st.autoScroll);
+    if (typeof st.voicePitch === 'number') {
+      pitchSlider.value = st.voicePitch.toFixed(2);
+      pitchValue.textContent = st.voicePitch.toFixed(2);
+    }
+    if (typeof st.voiceRate === 'number') {
+      rateSlider.value = st.voiceRate.toFixed(2);
+      rateValue.textContent = st.voiceRate.toFixed(2);
+    }
+    var summary =
       'Mic loop: ' + (st.listening ? 'Active' : 'Stopped') + '<br>' +
-      'Owner voice: ' + (st.voiceEnrolled ? 'Enrolled' : 'Not enrolled') + '<br>' +
-      'Model: ' + (st.preferredModel || 'Not discovered') + '<br>' +
+      'Mode: ' + escapeHtml(st.modeLabel || 'NORMAL') + '<br>' +
+      'Owner voice: ' + (st.voiceEnrolled ? 'Enrolled (Owner only)' : 'Not enrolled') + '<br>' +
+      'Preferred model: ' + escapeHtml(st.preferredModel || 'gemini-3.5-flash-lite') + '<br>' +
       'Phone 1 ADB: ' + (st.phone1Set ? 'Saved' : 'Not set') + '<br>' +
       'Phone 2 ADB: ' + (st.phone2Set ? 'Saved' : 'Not set') + '<br>' +
-      'Dictionary: ' + st.dictionaryCount + ' words<br>' +
+      'Dictionary: ' + (st.dictionaryCount || 0) + ' words<br>' +
       'Settings lock: ' + (st.fingerprintRequired ? 'Fingerprint ON' : 'OFF');
+    drawerStatus.innerHTML = summary;
+    moreStatusInfo.innerHTML = summary;
   }
 
   function refreshStatus() {
-    const raw = safeCall(u => u.getStatus());
-    if (raw) { try { applyStatus(JSON.parse(raw)); } catch (e) {} }
+    var raw = safeCall(function (u) { return u.getStatus(); });
+    if (raw) {
+      try { applyStatus(JSON.parse(raw)); } catch (e) {}
+    }
   }
 
+  // Navigation & controls
+  document.getElementById('menuBtn').onclick = function () { setDrawer(true); refreshStatus(); };
+  drawerBackdrop.onclick = function () { setDrawer(false); };
+  document.getElementById('gearSettingsBtn').onclick = function () { safeCall(function (u) { u.openSettings(); }); };
+  document.getElementById('drawerSettingsBtn').onclick = function () { setDrawer(false); safeCall(function (u) { u.openSettings(); }); };
+  document.getElementById('drawerChatBtn').onclick = function () { setDrawer(false); showView('chat'); };
+  document.getElementById('drawerMoreBtn').onclick = function () { setDrawer(false); showView('more'); };
+  document.getElementById('drawerBatteryBtn').onclick = function () { setDrawer(false); safeCall(function (u) { u.openBatterySettings(); }); };
+  document.getElementById('drawerToggleMicBtn').onclick = function () { setDrawer(false); safeCall(function (u) { u.toggleListening(); }); };
+
+  tabHome.onclick = function () { showView('home'); };
+  tabChat.onclick = function () { showView('chat'); };
+  tabSettings.onclick = function () { safeCall(function (u) { u.openSettings(); }); };
+  tabMore.onclick = function () { showView('more'); };
+  document.getElementById('chatBackBtn').onclick = function () { showView('home'); };
+
+  micBtn.onclick = function () { safeCall(function (u) { u.toggleListening(); }); };
+  document.getElementById('batteryBtn').onclick = function () { safeCall(function (u) { u.openBatterySettings(); }); };
+  document.getElementById('moreBatteryBtn').onclick = function () { safeCall(function (u) { u.openBatterySettings(); }); };
+  document.getElementById('moreSettingsBtn').onclick = function () { safeCall(function (u) { u.openSettings(); }); };
+  document.getElementById('clearTraceBtn').onclick = function () {
+    traceList.innerHTML = '';
+    safeCall(function (u) { u.clearSteps(); });
+  };
+
+  modeTiles.forEach(function (tile) {
+    tile.onclick = function () {
+      var mode = tile.getAttribute('data-mode');
+      safeCall(function (u) { u.toggleMode(mode); });
+      refreshStatus();
+    };
+  });
+
+  autoScrollToggle.onclick = function () {
+    var next = !autoScroll;
+    applyAutoScroll(next);
+    safeCall(function (u) { u.setAutoScroll(next); });
+  };
+
+  pitchSlider.oninput = function () {
+    var v = parseFloat(pitchSlider.value);
+    pitchValue.textContent = v.toFixed(2);
+    safeCall(function (u) { u.setVoicePitch(v); });
+  };
+  rateSlider.oninput = function () {
+    var v = parseFloat(rateSlider.value);
+    rateValue.textContent = v.toFixed(2);
+    safeCall(function (u) { u.setVoiceRate(v); });
+  };
+  document.getElementById('testVoiceBtn').onclick = function () {
+    safeCall(function (u) { u.testVoice(); });
+  };
+
+  document.getElementById('confirmOkBtn').onclick = function () {
+    if (currentPendingId) safeCall(function (u) { u.confirmPending(currentPendingId); });
+  };
+  document.getElementById('confirmCancelBtn').onclick = function () {
+    safeCall(function (u) { u.cancelPending(); });
+  };
+
+  chatForm.onsubmit = function (e) {
+    e.preventDefault();
+    sendCommandText(chatInput);
+  };
+  chatPageForm.onsubmit = function (e) {
+    e.preventDefault();
+    sendCommandText(chatPageInput);
+  };
+
+  // Native -> Web callbacks
   window.UltronUI = {
-    onState(p) { applyState(p.state, p.label, p.detail); },
-    onLevel(lvl) {
-      const scale = 1 + Math.min(0.18, lvl * 0.22);
+    onState: function (p) { applyState(p.state, p.label); },
+    onMode: function (p) { applyMode(p.mode, p.modeLabel, p.modeStatus); },
+    onLevel: function (lvl) {
+      var scale = 1 + Math.min(0.18, lvl * 0.24);
       if (appRoot.classList.contains('state-HEARD_YOU') || appRoot.classList.contains('state-LISTENING')) {
         ringOuter.style.transform = 'scale(' + scale.toFixed(3) + ')';
       }
     },
-    onStep(step) { appendStep(step); },
-    onChat(msg) { appendChat(msg); },
-    onStream(p) {
+    onStep: function (step) { appendStep(step); },
+    onChat: function (msg) { appendChat(msg); },
+    onStream: function (p) {
       if (p.reset) {
         if (streamEl) streamEl.remove();
         streamEl = document.createElement('div');
@@ -458,10 +838,10 @@
       }
       if (streamEl && p.chunk) {
         streamEl.textContent += p.chunk;
-        chatBox.scrollTop = chatBox.scrollHeight;
+        if (autoScroll) chatBox.scrollTop = chatBox.scrollHeight;
       }
     },
-    onPending(p) {
+    onPending: function (p) {
       if (!p) {
         currentPendingId = null;
         confirmCard.style.display = 'none';
@@ -472,10 +852,11 @@
         confirmCard.style.display = 'block';
       }
     },
-    onStatus(st) { applyStatus(st); },
-    onSnapshot(snap) {
+    onStatus: function (st) { applyStatus(st); },
+    onSnapshot: function (snap) {
       if (!snap) return;
-      applyState(snap.state, snap.label, snap.detail);
+      applyState(snap.state, snap.label);
+      applyMode(snap.mode, snap.modeLabel, snap.modeStatus);
       traceList.innerHTML = '';
       (snap.steps || []).forEach(appendStep);
       chatBox.innerHTML = '';
@@ -485,9 +866,12 @@
     }
   };
 
-  // Initial load
-  const initial = safeCall(u => u.getSnapshot());
-  if (initial) { try { window.UltronUI.onSnapshot(JSON.parse(initial)); } catch (e) {} }
+  var initSnap = safeCall(function (u) { return u.getSnapshot(); });
+  if (initSnap) {
+    try { window.UltronUI.onSnapshot(JSON.parse(initSnap)); } catch (e) {}
+  } else {
+    refreshStatus();
+  }
   setInterval(refreshStatus, 5000);
 })();
 </script>

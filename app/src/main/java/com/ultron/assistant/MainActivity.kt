@@ -50,7 +50,7 @@ class MainActivity : AppCompatActivity(), Events.Listener {
         super.onCreate(savedInstanceState)
 
         webView = WebView(this).apply {
-            setBackgroundColor(0xFF090C12.toInt())
+            setBackgroundColor(0xFF000000.toInt())
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
             settings.allowFileAccess = true
@@ -198,6 +198,14 @@ class MainActivity : AppCompatActivity(), Events.Listener {
             .put("label", state.label)
             .put("detail", detail)
         evalJs("window.UltronUI && window.UltronUI.onState(${payload})")
+    }
+
+    override fun onMode(mode: Events.Mode) {
+        val payload = JSONObject()
+            .put("mode", mode.name)
+            .put("modeLabel", mode.label)
+            .put("modeStatus", mode.statusLine)
+        evalJs("window.UltronUI && window.UltronUI.onMode(${payload})")
     }
 
     override fun onLevel(level: Float) {
