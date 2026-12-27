@@ -202,7 +202,7 @@ class UltronBridge(
             "open_app_info" -> {
                 try {
                     val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
-                        data = Uri.fromParts("package", activity.packageName, null)
+                        setData(Uri.fromParts("package", activity.packageName, null))
                     }
                     activity.startActivity(intent)
                 } catch (_: Exception) {
