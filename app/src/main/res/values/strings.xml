@@ -1,13 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Ultron</string>
-    <string name="settings_title">Ultron Settings</string>
-    <string name="notif_channel_name">Ultron Listening Service</string>
-    <string name="notif_channel_desc">Shows when Ultron is listening in the background</string>
-    <string name="notif_listening_text">Ultron is listening</string>
-    <string name="notif_stopped_text">Ultron listening stopped</string>
-    <string name="notif_low_battery_text">Ultron paused — battery at or below 30%</string>
-    <string name="accessibility_label">Ultron Send Helper</string>
-    <string name="accessibility_description">Taps Send in WhatsApp only after you confirm a message inside Ultron. Never unlocks your phone or types passwords.</string>
-    <string name="notif_listener_label">Ultron Notification Reader</string>
+    <string name="notification_channel_name">Ultron Listening</string>
+    <string name="notification_channel_desc">Keeps Ultron listening in the background</string>
+    <string name="notification_title">Ultron is listening</string>
+    <string name="notification_text">Say a command or tap to open Ultron</string>
+    <string name="accessibility_label">Ultron Automation Assistant</string>
+    <string name="accessibility_description">Lets Ultron tap Send in WhatsApp after you confirm a message.</string>
 </resources>

@@ -2,14 +2,15 @@ package com.ultron.assistant
 
 import android.Manifest
 import android.annotation.SuppressLint
-import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
 import android.provider.Settings
+import android.webkit.ConsoleMessage
 import android.webkit.WebChromeClient
 import android.webkit.WebSettings
 import android.webkit.WebView
@@ -19,256 +20,265 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import org.json.JSONObject
+import java.lang.ref.WeakReference
 
-/**
- * Main host activity displaying assets/ultron.html inside a WebView.
- * - Starts UltronService foreground microphone listener when permitted.
- * - Prompts for battery optimization exemption on first run.
- * - Enforces BIOMETRIC_STRONG fingerprint lock before opening Settings from ANY entry point.
- */
-class MainActivity : AppCompatActivity(), Events.Listener {
+class MainActivity : AppCompatActivity() {
 
     private lateinit var webView: WebView
-    private var pageReady = false
+    private lateinit var prefs: UltronPrefs
+    private lateinit var biometricGate: BiometricGate
+    private var missingKeySpoken = false
 
-    private val permLauncher = registerForActivityResult(
+    private val permissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { results ->
-        val micGranted = results[Manifest.permission.RECORD_AUDIO] == true || hasMicPermission()
+        val micGranted = results[Manifest.permission.RECORD_AUDIO] == true ||
+            ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
         if (micGranted) {
-            startUltronServiceFromUi()
+            UltronService.start(this)
+            UltronService.scheduleWatchdog(this)
+            maybePromptBatteryOptimization()
         } else {
-            Events.logStep("Permissions", "Microphone permission denied. Grant it to listen.", "error")
-            Events.addChat("system", "Microphone permission is required for Ultron to listen.")
+            PipelineTraceBus.log(
+                TraceCategory.SECURITY,
+                "Microphone permission denied; listening paused",
+                prefs.currentMode
+            )
+            pushToJs("window.ultronToast && window.ultronToast('Allow microphone permission so Ultron can listen.');")
         }
-        maybeAskBatteryExemptionOnFirstRun()
-        pushStatusToWeb()
+    }
+
+    private val traceListener: (TraceEvent) -> Unit = { event ->
+        val json = event.toJson().toString()
+        pushToJs("window.onUltronTrace && window.onUltronTrace($json);")
+    }
+
+    private val chatListener: (String, String, String, Long) -> Unit = { role, text, mode, ts ->
+        val json = JSONObject()
+            .put("role", role)
+            .put("text", text)
+            .put("mode", mode)
+            .put("timestamp", ts)
+            .toString()
+        pushToJs("window.onUltronChat && window.onUltronChat($json);")
+    }
+
+    private val stateListener: (String, String, Float) -> Unit = { state, status, amp ->
+        val json = JSONObject()
+            .put("state", state)
+            .put("status", status)
+            .put("amplitude", amp.toDouble())
+            .toString()
+        pushToJs("window.onUltronState && window.onUltronState($json);")
     }
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        currentRef = WeakReference(this)
+        prefs = UltronPrefs(this)
+        biometricGate = BiometricGate(this)
+
+        window.statusBarColor = Color.parseColor("#050507")
+        window.navigationBarColor = Color.parseColor("#050507")
 
         webView = WebView(this).apply {
-            setBackgroundColor(0xFF000000.toInt())
+            setBackgroundColor(Color.parseColor("#050507"))
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
+            settings.databaseEnabled = true
             settings.allowFileAccess = true
-            settings.cacheMode = WebSettings.LOAD_DEFAULT
+            settings.allowContentAccess = true
             settings.mediaPlaybackRequiresUserGesture = false
-            webChromeClient = WebChromeClient()
+            settings.cacheMode = WebSettings.LOAD_DEFAULT
+            webChromeClient = object : WebChromeClient() {
+                override fun onConsoleMessage(consoleMessage: ConsoleMessage?): Boolean = true
+            }
             webViewClient = object : WebViewClient() {
                 override fun onPageFinished(view: WebView?, url: String?) {
                     super.onPageFinished(view, url)
-                    pageReady = true
-                    pushSnapshotToWeb()
-                    pushStatusToWeb()
+                    pushToJs("window.onUltronReady && window.onUltronReady();")
+                    if (!missingKeySpoken && prefs.geminiApiKey.isBlank()) {
+                        missingKeySpoken = true
+                        TtsManager.getInstance(this@MainActivity)
+                            .speak("Add your Gemini key in Ultron Settings.", flush = true)
+                        PipelineTraceBus.log(
+                            TraceCategory.SECURITY,
+                            "Add your Gemini key in Ultron Settings.",
+                            prefs.currentMode
+                        )
+                    }
                 }
             }
-            addJavascriptInterface(Bridge(this@MainActivity), "Ultron")
+            addJavascriptInterface(
+                UltronBridge(
+                    activity = this@MainActivity,
+                    onRequestOpenSettings = { openSettingsWithBiometricCheck() },
+                    onStartListeningService = { requestPermissionsAndStartService() },
+                    onStopListeningService = { stopService(Intent(this@MainActivity, UltronService::class.java)) },
+                    onRequestBatteryExemption = { openBatteryExemption() },
+                    onOpenAccessibilitySettings = {
+                        try {
+                            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                        } catch (_: Exception) {
+                        }
+                    },
+                    onOpenSecuritySettings = {
+                        try {
+                            startActivity(Intent(Settings.ACTION_SECURITY_SETTINGS))
+                        } catch (_: Exception) {
+                        }
+                    }
+                ),
+                "UltronAndroid"
+            )
         }
+
         setContentView(webView)
         webView.loadUrl("file:///android_asset/ultron.html")
 
-        Events.addListener(this)
-        requestInitialPermissions()
+        PipelineTraceBus.addTraceListener(traceListener)
+        PipelineTraceBus.addChatListener(chatListener)
+        PipelineTraceBus.addStateListener(stateListener)
+
+        requestPermissionsAndStartService()
     }
 
     override fun onResume() {
         super.onResume()
-        Events.isAppInForeground = true
-        if (pageReady) {
-            pushSnapshotToWeb()
-            pushStatusToWeb()
-        }
-        if (hasMicPermission() && !Prefs.isListeningStoppedByUser(this) && !UltronService.isBatteryTooLow(this)) {
-            BootReceiver.scheduleWatchdog(this)
-            if (!UltronService.isListeningThreadAlive()) {
-                startUltronServiceFromUi()
-            }
-        }
+        isInForeground = true
+        currentRef = WeakReference(this)
+        pushModeUpdate(prefs.currentMode)
     }
 
     override fun onPause() {
+        isInForeground = false
         super.onPause()
-        Events.isAppInForeground = false
     }
 
     override fun onDestroy() {
-        Events.removeListener(this)
+        PipelineTraceBus.removeTraceListener(traceListener)
+        PipelineTraceBus.removeChatListener(chatListener)
+        PipelineTraceBus.removeStateListener(stateListener)
+        webView.removeJavascriptInterface("UltronAndroid")
         webView.destroy()
+        if (currentRef?.get() === this) currentRef = null
         super.onDestroy()
     }
 
-    private fun requestInitialPermissions() {
-        val needed = mutableListOf<String>()
-        if (!hasMicPermission()) needed.add(Manifest.permission.RECORD_AUDIO)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            if (!hasPerm(Manifest.permission.POST_NOTIFICATIONS)) needed.add(Manifest.permission.POST_NOTIFICATIONS)
-            if (!hasPerm(Manifest.permission.READ_MEDIA_IMAGES)) needed.add(Manifest.permission.READ_MEDIA_IMAGES)
-            if (!hasPerm(Manifest.permission.READ_MEDIA_VIDEO)) needed.add(Manifest.permission.READ_MEDIA_VIDEO)
-            if (!hasPerm(Manifest.permission.READ_MEDIA_AUDIO)) needed.add(Manifest.permission.READ_MEDIA_AUDIO)
-        } else {
-            if (!hasPerm(Manifest.permission.READ_EXTERNAL_STORAGE)) needed.add(Manifest.permission.READ_EXTERNAL_STORAGE)
-        }
-        if (!hasPerm(Manifest.permission.READ_CONTACTS)) needed.add(Manifest.permission.READ_CONTACTS)
-        if (!hasPerm(Manifest.permission.READ_PHONE_STATE)) needed.add(Manifest.permission.READ_PHONE_STATE)
-        if (!hasPerm(Manifest.permission.ANSWER_PHONE_CALLS)) needed.add(Manifest.permission.ANSWER_PHONE_CALLS)
-        if (!hasPerm(Manifest.permission.CALL_PHONE)) needed.add(Manifest.permission.CALL_PHONE)
-
-        if (needed.isNotEmpty()) {
-            permLauncher.launch(needed.toTypedArray())
-        } else {
-            startUltronServiceFromUi()
-            maybeAskBatteryExemptionOnFirstRun()
-        }
-    }
-
-    private fun maybeAskBatteryExemptionOnFirstRun() {
-        if (!Prefs.isFirstRunDone(this)) {
-            Prefs.setFirstRunDone(this, true)
-            if (!isIgnoringBatteryOptimizations()) {
-                openBatteryExemptionSettings()
-            }
-        }
-    }
-
-    fun isIgnoringBatteryOptimizations(): Boolean {
-        val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
-        return pm.isIgnoringBatteryOptimizations(packageName)
-    }
-
-    @SuppressLint("BatteryLife")
-    fun openBatteryExemptionSettings() {
-        try {
-            val intent = if (!isIgnoringBatteryOptimizations()) {
-                Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
-                    data = Uri.parse("package:$packageName")
-                }
-            } else {
-                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
-                    data = Uri.parse("package:$packageName")
-                }
-            }
-            startActivity(intent)
-        } catch (_: Exception) {
-            try {
-                startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
-            } catch (_: Exception) {
-                Toast.makeText(this, "Open Android Battery Settings for Ultron.", Toast.LENGTH_LONG).show()
-            }
-        }
-    }
-
-    fun startUltronServiceFromUi() {
-        if (!hasMicPermission()) {
-            permLauncher.launch(arrayOf(Manifest.permission.RECORD_AUDIO))
-            return
-        }
-        BootReceiver.scheduleWatchdog(this)
-        BootReceiver.startUltronService(this, "main_activity")
-        pushStatusToWeb()
-    }
-
-    /** Single gated entry point for opening SettingsActivity. */
-    fun openSettingsWithBiometric() {
-        BiometricGate.promptToOpenSettings(
-            activity = this,
-            onAuthorized = {
-                startActivity(Intent(this, SettingsActivity::class.java))
+    private fun openSettingsWithBiometricCheck() {
+        biometricGate.verifyAndOpenSettings(
+            onSuccess = {
+                pushToJs("window.onUltronOpenSettings && window.onUltronOpenSettings();")
             },
-            onDenied = { message ->
+            onError = { message ->
+                val safe = JSONObject.quote(message)
                 Toast.makeText(this, message, Toast.LENGTH_LONG).show()
-                Events.logStep("Security", message, "warn")
-                Events.addChat("system", message)
+                pushToJs("window.ultronToast && window.ultronToast($safe);")
             }
         )
     }
 
-    private fun hasMicPermission(): Boolean = hasPerm(Manifest.permission.RECORD_AUDIO)
-
-    private fun hasPerm(permission: String): Boolean =
-        ContextCompat.checkSelfPermission(this, permission) == PackageManager.PERMISSION_GRANTED
-
-    // ----- Events.Listener forwarding to WebView -----
-
-    override fun onState(state: Events.UiState, detail: String) {
-        val payload = JSONObject()
-            .put("state", state.name)
-            .put("label", state.label)
-            .put("detail", detail)
-        evalJs("window.UltronUI && window.UltronUI.onState(${payload})")
-    }
-
-    override fun onMode(mode: Events.Mode) {
-        val payload = JSONObject()
-            .put("mode", mode.name)
-            .put("modeLabel", mode.label)
-            .put("modeStatus", mode.statusLine)
-        evalJs("window.UltronUI && window.UltronUI.onMode(${payload})")
-    }
-
-    override fun onLevel(level: Float) {
-        evalJs("window.UltronUI && window.UltronUI.onLevel($level)")
-    }
-
-    override fun onStep(step: Events.PipelineStep) {
-        val payload = JSONObject()
-            .put("stage", step.stage)
-            .put("detail", step.detail)
-            .put("status", step.status)
-            .put("time", step.time)
-        evalJs("window.UltronUI && window.UltronUI.onStep(${payload})")
-    }
-
-    override fun onChat(msg: Events.ChatMessage) {
-        val payload = JSONObject()
-            .put("role", msg.role)
-            .put("text", msg.text)
-            .put("time", msg.time)
-        evalJs("window.UltronUI && window.UltronUI.onChat(${payload})")
-    }
-
-    override fun onAssistantStream(chunk: String, reset: Boolean) {
-        val payload = JSONObject()
-            .put("chunk", chunk)
-            .put("reset", reset)
-        evalJs("window.UltronUI && window.UltronUI.onStream(${payload})")
-    }
-
-    override fun onPending(pending: Events.PendingConfirmation?) {
-        if (pending == null) {
-            evalJs("window.UltronUI && window.UltronUI.onPending(null)")
+    private fun requestPermissionsAndStartService() {
+        val needed = mutableListOf(
+            Manifest.permission.RECORD_AUDIO,
+            Manifest.permission.READ_CONTACTS,
+            Manifest.permission.ANSWER_PHONE_CALLS,
+            Manifest.permission.READ_PHONE_STATE,
+            Manifest.permission.READ_CALENDAR,
+            Manifest.permission.WRITE_CALENDAR
+        )
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            needed.add(Manifest.permission.POST_NOTIFICATIONS)
+        }
+        if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.S_V2) {
+            needed.add(Manifest.permission.READ_EXTERNAL_STORAGE)
+        }
+        val missing = needed.filter {
+            ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED
+        }
+        if (missing.isNotEmpty()) {
+            permissionLauncher.launch(missing.toTypedArray())
         } else {
-            val payload = JSONObject()
-                .put("id", pending.id)
-                .put("title", pending.title)
-                .put("detail", pending.detail)
-                .put("kind", pending.kind)
-            evalJs("window.UltronUI && window.UltronUI.onPending(${payload})")
+            UltronService.start(this)
+            UltronService.scheduleWatchdog(this)
+            maybePromptBatteryOptimization()
         }
     }
 
-    override fun onOpenSettingsRequest() {
-        runOnUiThread { openSettingsWithBiometric() }
+    private fun maybePromptBatteryOptimization() {
+        if (prefs.batteryPromptShown) return
+        prefs.batteryPromptShown = true
+        openBatteryExemption()
     }
 
-    private fun pushSnapshotToWeb() {
-        evalJs("window.UltronUI && window.UltronUI.onSnapshot(${Events.snapshotJson()})")
-    }
-
-    private fun pushStatusToWeb() {
-        val statusJson = Bridge(this).getStatus()
-        evalJs("window.UltronUI && window.UltronUI.onStatus($statusJson)")
-    }
-
-    private fun evalJs(js: String) {
-        if (!pageReady) return
-        runOnUiThread {
+    @SuppressLint("BatteryLife")
+    private fun openBatteryExemption() {
+        try {
+            val pm = getSystemService(POWER_SERVICE) as PowerManager
+            if (!pm.isIgnoringBatteryOptimizations(packageName)) {
+                val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
+                    data = Uri.parse("package:$packageName")
+                }
+                startActivity(intent)
+                PipelineTraceBus.log(
+                    TraceCategory.BATTERY,
+                    "Opened battery optimisation exemption screen",
+                    prefs.currentMode
+                )
+            } else {
+                val intent = Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+                startActivity(intent)
+            }
+        } catch (_: Exception) {
             try {
-                webView.evaluateJavascript(js, null)
+                val fallback = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                    data = Uri.fromParts("package", packageName, null)
+                }
+                startActivity(fallback)
             } catch (_: Exception) {
             }
+        }
+    }
+
+    private fun pushToJs(script: String) {
+        runOnUiThread {
+            if (!isFinishing && !isDestroyed) {
+                webView.evaluateJavascript(script, null)
+            }
+        }
+    }
+
+    companion object {
+        @Volatile
+        var isInForeground: Boolean = false
+            private set
+
+        private var currentRef: WeakReference<MainActivity>? = null
+
+        fun requestBiometricSettingsOpen() {
+            currentRef?.get()?.runOnUiThread {
+                currentRef?.get()?.openSettingsWithBiometricCheck()
+            }
+        }
+
+        fun pushModeUpdate(mode: UltronMode) {
+            val json = JSONObject()
+                .put("mode", mode.id)
+                .put("label", mode.label)
+                .put("status", mode.statusText)
+                .toString()
+            currentRef?.get()?.pushToJs("window.onUltronMode && window.onUltronMode($json);")
+        }
+
+        fun pushEnrollmentStatus(count: Int, done: Boolean, summary: String) {
+            val json = JSONObject()
+                .put("count", count)
+                .put("required", VoiceProfileManager.REQUIRED_ENROLLMENT_SAMPLES)
+                .put("done", done)
+                .put("summary", summary)
+                .toString()
+            currentRef?.get()?.pushToJs("window.onUltronEnroll && window.onUltronEnroll($json);")
         }
     }
 }
