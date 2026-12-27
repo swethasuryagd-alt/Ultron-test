@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="ultron_black">#050507</color>
-    <color name="ultron_gold">#FFD400</color>
-    <color name="ultron_red">#FF2430</color>
+    <color name="ultron_surface">#0E0E14</color>
+    <color name="ultron_gold">#D4AF37</color>
+    <color name="ultron_gold_bright">#F5C542</color>
+    <color name="ultron_red_neon">#FF1F3D</color>
+    <color name="ultron_text">#F3EFE2</color>
 </resources>

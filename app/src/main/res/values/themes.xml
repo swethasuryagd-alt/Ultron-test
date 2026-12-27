@@ -1,11 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <style name="theme_ultron" parent="Theme.AppCompat.NoActionBar">
+        <item name="colorPrimary">@color/ultron_gold</item>
+        <item name="colorPrimaryDark">@color/ultron_black</item>
+        <item name="colorAccent">@color/ultron_red_neon</item>
         <item name="android:windowBackground">@color/ultron_black</item>
         <item name="android:statusBarColor">@color/ultron_black</item>
         <item name="android:navigationBarColor">@color/ultron_black</item>
-        <item name="colorPrimary">@color/ultron_gold</item>
-        <item name="colorAccent">@color/ultron_red</item>
-        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:textColorPrimary">@color/ultron_text</item>
     </style>
 </resources>

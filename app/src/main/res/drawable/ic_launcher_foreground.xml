@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Outer gold ring -->
+    <path
+        android:strokeColor="#D4AF37"
+        android:strokeWidth="3.5"
+        android:fillColor="#00000000"
+        android:pathData="M54,22 A32,32 0 1,1 53.99,22 Z" />
+    <!-- Segmented gold visor arcs -->
+    <path
+        android:strokeColor="#F5C542"
+        android:strokeWidth="2.5"
+        android:fillColor="#00000000"
+        android:pathData="M30,44 L44,44 L50,52 L58,52 L64,44 L78,44" />
+    <!-- Red neon eyes / core -->
+    <path
+        android:fillColor="#FF1F3D"
+        android:pathData="M37,48 L48,48 L46,54 L35,54 Z" />
+    <path
+        android:fillColor="#FF1F3D"
+        android:pathData="M60,48 L71,48 L73,54 L62,54 Z" />
+    <!-- Lower red core vent -->
+    <path
+        android:strokeColor="#FF1F3D"
+        android:strokeWidth="2.8"
+        android:strokeLineCap="round"
+        android:fillColor="#00000000"
+        android:pathData="M43,66 L54,74 L65,66" />
+    <!-- Gold crown bar -->
+    <path
+        android:strokeColor="#D4AF37"
+        android:strokeWidth="3"
+        android:strokeLineCap="round"
+        android:fillColor="#00000000"
+        android:pathData="M42,35 L66,35" />
+</vector>

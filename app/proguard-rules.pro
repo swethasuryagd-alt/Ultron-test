@@ -1,5 +1,5 @@
-# Keep WebView JS bridge methods
--keepclassmembers class com.ultron.assistant.UltronBridge {
+-keep class com.ultron.assistant.bridge.UltronJsBridge { *; }
+-keepattributes JavascriptInterface
+-keepclassmembers class * {
     @android.webkit.JavascriptInterface <methods>;
 }
--keepattributes JavascriptInterface

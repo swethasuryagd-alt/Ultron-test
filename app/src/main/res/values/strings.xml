@@ -1,10 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Ultron</string>
-    <string name="notification_channel_name">Ultron Listening</string>
-    <string name="notification_channel_desc">Keeps Ultron listening in the background</string>
-    <string name="notification_title">Ultron is listening</string>
-    <string name="notification_text">Say a command or tap to open Ultron</string>
-    <string name="accessibility_label">Ultron Automation Assistant</string>
-    <string name="accessibility_description">Lets Ultron tap Send in WhatsApp after you confirm a message.</string>
+    <string name="accessibility_service_label">Ultron Screen &amp; Control</string>
+    <string name="accessibility_service_desc">Reads visible screen text only when you ask, presses home to close apps, and presses play in your music app. Text never leaves your phone without your permission.</string>
+    <string name="notification_listener_label">Ultron Messages</string>
+    <string name="notification_channel_listening">Ultron Listening</string>
+    <string name="notification_channel_desc">Keeps owner-only voice listening active in the background.</string>
+    <string name="notification_listening_title">Ultron is listening</string>
+    <string name="notification_listening_text">Owner voice verification active. Say "Ultron, stop listening" to pause.</string>
+    <string name="action_stop_listening">Stop</string>
 </resources>
