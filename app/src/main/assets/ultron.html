@@ -1,24 +1,57 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
 <title>Ultron</title>
 <style>
   :root {
-    --bg: #050507;
-    --surface: #0d0d13;
-    --surface-2: #15151f;
-    --gold: #d4af37;
-    --gold-bright: #f5c542;
-    --gold-dim: rgba(212, 175, 55, 0.22);
-    --red: #ff1f3d;
-    --red-glow: rgba(255, 31, 61, 0.45);
-    --ok: #2ee59d;
-    --text: #f3efe2;
-    --muted: #9e9682;
-    --line: rgba(212, 175, 55, 0.18);
+    --bg: #030305;
+    --surface: #0c0c12;
+    --surface-2: #14141f;
+    --border: rgba(245, 197, 66, 0.25);
+    --text: #f5f5f8;
+    --muted: #9a9aa8;
+    --orb-primary: #f5c542;
+    --orb-secondary: #ff2e3b;
+    --orb-glow: rgba(245, 197, 66, 0.45);
+    --orb-glow-2: rgba(255, 46, 59, 0.4);
+    --mic-accent: #ff2e3b;
+    --gold: #f5c542;
+    --red: #ff2e3b;
+    --ok: #30d158;
   }
+
+  /* Smooth mode themes */
+  body.mode-GAME {
+    --orb-primary: #00e5ff;
+    --orb-secondary: #ff1744;
+    --orb-glow: rgba(0, 229, 255, 0.55);
+    --orb-glow-2: rgba(255, 23, 68, 0.48);
+    --mic-accent: #00e5ff;
+  }
+  body.mode-CLASS {
+    --orb-primary: #4f8cff;
+    --orb-secondary: #f5c542;
+    --orb-glow: rgba(79, 140, 255, 0.5);
+    --orb-glow-2: rgba(245, 197, 66, 0.42);
+    --mic-accent: #4f8cff;
+  }
+  body.mode-PROFESSIONAL {
+    --orb-primary: #2de1a7;
+    --orb-secondary: #d4af37;
+    --orb-glow: rgba(45, 225, 167, 0.48);
+    --orb-glow-2: rgba(212, 175, 55, 0.4);
+    --mic-accent: #2de1a7;
+  }
+  body.mode-FRIEND {
+    --orb-primary: #ff9f43;
+    --orb-secondary: #e056fd;
+    --orb-glow: rgba(255, 159, 67, 0.5);
+    --orb-glow-2: rgba(224, 86, 253, 0.42);
+    --mic-accent: #ff9f43;
+  }
+
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body {
     margin: 0; padding: 0; height: 100%; width: 100%;
@@ -26,952 +59,1169 @@
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     overflow: hidden;
   }
+
   .app {
-    display: flex; flex-direction: column; height: 100vh; width: 100vw;
+    display: flex; flex-direction: column; height: 100vh; width: 100%;
     background:
-      radial-gradient(circle at 50% 0%, rgba(255, 31, 61, 0.10), transparent 42%),
-      radial-gradient(circle at 50% 100%, rgba(212, 175, 55, 0.08), transparent 45%),
+      radial-gradient(circle at 50% 24%, var(--orb-glow-2) 0%, transparent 45%),
+      radial-gradient(circle at 50% 24%, var(--orb-glow) 0%, transparent 25%),
       var(--bg);
+    transition: background 0.45s ease;
   }
-  header {
-    display: flex; align-items: center; justify-content: space-between;
-    padding: 12px 16px; border-bottom: 1px solid var(--line);
-    background: rgba(5, 5, 7, 0.92);
+
+  /* Top Bar */
+  .topbar {
+    height: 54px; display: flex; align-items: center; justify-content: space-between;
+    padding: 0 12px; background: rgba(6, 6, 10, 0.92);
+    border-bottom: 1px solid var(--border); flex-shrink: 0; z-index: 20;
   }
-  .brand { display: flex; align-items: center; gap: 10px; }
-  .brand-mark {
-    width: 28px; height: 28px; border-radius: 50%;
-    border: 1.5px solid var(--gold);
-    box-shadow: 0 0 12px var(--red-glow), inset 0 0 8px rgba(255, 31, 61, 0.35);
-    display: flex; align-items: center; justify-content: center;
+  .topbar-left, .topbar-right { display: flex; align-items: center; gap: 8px; }
+  .icon-btn {
+    width: 38px; height: 38px; border-radius: 10px;
+    background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(245, 197, 66, 0.2);
+    color: var(--text); display: flex; align-items: center; justify-content: center;
+    font-size: 18px; position: relative; cursor: pointer;
   }
-  .brand-mark span {
+  .icon-btn:active { transform: scale(0.95); }
+  .brand {
+    display: flex; align-items: center; gap: 8px; font-weight: 800;
+    letter-spacing: 2.2px; font-size: 15px;
+    background: linear-gradient(90deg, var(--gold), var(--red));
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  }
+  .brand-dot {
     width: 10px; height: 10px; border-radius: 50%;
-    background: var(--red); box-shadow: 0 0 8px var(--red);
+    background: var(--orb-primary); box-shadow: 0 0 10px var(--orb-primary);
+    transition: all 0.45s ease;
   }
-  .brand h1 {
-    margin: 0; font-size: 16px; letter-spacing: 0.24em; font-weight: 700;
-    color: var(--gold-bright);
+  .badge {
+    position: absolute; top: -3px; right: -3px; min-width: 16px; height: 16px;
+    border-radius: 99px; background: var(--red); color: #fff; font-size: 10px;
+    font-weight: 700; display: none; align-items: center; justify-content: center;
+    padding: 0 4px;
   }
-  .status-pills { display: flex; gap: 6px; align-items: center; }
-  .pill {
-    font-size: 10px; letter-spacing: 0.06em; text-transform: uppercase;
-    padding: 4px 8px; border-radius: 999px;
-    border: 1px solid var(--line); background: var(--surface);
-    color: var(--muted); display: flex; align-items: center; gap: 5px;
-  }
-  .dot {
-    width: 6px; height: 6px; border-radius: 50%; background: var(--red);
-  }
-  .dot.on { background: var(--ok); box-shadow: 0 0 6px var(--ok); }
-  .dot.gold { background: var(--gold-bright); box-shadow: 0 0 6px var(--gold); }
+  .badge.show { display: flex; }
 
-  main { flex: 1; overflow: hidden; position: relative; }
-  .tab-panel {
-    display: none; height: 100%; width: 100%;
-    flex-direction: column; overflow-y: auto; padding: 14px;
+  /* Drawer */
+  .drawer-backdrop {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.68); z-index: 40;
+    display: none;
   }
-  .tab-panel.active { display: flex; }
+  .drawer-backdrop.open { display: block; }
+  .drawer {
+    position: fixed; top: 0; left: -270px; width: 260px; height: 100%;
+    background: #0a0a10; border-right: 1px solid var(--border); z-index: 50;
+    transition: left 0.28s ease; display: flex; flex-direction: column; padding: 14px;
+  }
+  .drawer.open { left: 0; }
+  .drawer-title {
+    font-size: 16px; font-weight: 800; letter-spacing: 2px; color: var(--gold);
+    padding: 8px 4px 14px; border-bottom: 1px solid var(--border); margin-bottom: 10px;
+  }
+  .drawer-item {
+    padding: 11px 12px; border-radius: 10px; color: var(--text); font-size: 14px;
+    display: flex; align-items: center; gap: 10px; cursor: pointer; margin-bottom: 4px;
+    background: transparent; border: none; width: 100%; text-align: left;
+  }
+  .drawer-item:hover, .drawer-item:active { background: rgba(245,197,66,0.12); color: var(--gold); }
 
-  /* ---- Core / Chat Tab ---- */
+  /* Main content pages */
+  .content { flex: 1; overflow-y: auto; padding: 12px; position: relative; }
+  .page { display: none; }
+  .page.active { display: block; }
+
+  /* Home Orb */
+  .hero {
+    display: flex; flex-direction: column; align-items: center; padding: 14px 8px 10px;
+  }
+  .greeting {
+    font-size: 24px; font-weight: 800; letter-spacing: 0.6px; margin: 0 0 4px;
+    background: linear-gradient(90deg, #fff, var(--orb-primary));
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    transition: all 0.45s ease;
+  }
+  .sub-status {
+    font-size: 12px; color: var(--muted); margin-bottom: 14px; text-align: center;
+  }
   .orb-wrap {
-    display: flex; flex-direction: column; align-items: center;
-    padding: 8px 0 12px; flex-shrink: 0;
+    width: 176px; height: 176px; position: relative; display: flex;
+    align-items: center; justify-content: center; margin-bottom: 12px; cursor: pointer;
   }
-  .orb-ring {
-    width: 112px; height: 112px; border-radius: 50%;
-    display: flex; align-items: center; justify-content: center;
-    position: relative;
-    background: radial-gradient(circle, rgba(255, 31, 61, 0.22) 0%, rgba(5, 5, 7, 0.9) 68%);
-    border: 1.5px solid rgba(212, 175, 55, 0.55);
-    box-shadow: 0 0 28px rgba(255, 31, 61, 0.25), inset 0 0 18px rgba(212, 175, 55, 0.14);
+  .mic-ring {
+    position: absolute; inset: 0; border-radius: 50%;
+    border: 3px solid var(--mic-accent);
+    box-shadow: 0 0 26px var(--orb-glow-2), inset 0 0 18px var(--orb-glow);
+    animation: pulseRing 2.6s ease-in-out infinite;
+    transition: all 0.45s ease;
   }
-  .orb-ring::before {
-    content: ""; position: absolute; inset: -7px; border-radius: 50%;
-    border: 1px dashed rgba(255, 31, 61, 0.45);
-    animation: spin 18s linear infinite;
+  .mic-ring.listening {
+    animation: pulseFast 1.1s ease-in-out infinite;
   }
   .orb-core {
-    width: 44px; height: 44px; border-radius: 50%;
-    background: radial-gradient(circle at 38% 35%, #ff8292, var(--red) 55%, #5c000f 100%);
-    box-shadow: 0 0 24px var(--red);
-    transition: transform 0.25s ease, background 0.25s ease, box-shadow 0.25s ease;
+    width: 128px; height: 128px; border-radius: 50%;
+    background:
+      radial-gradient(circle at 38% 35%, #fff 0%, var(--orb-primary) 26%, var(--orb-secondary) 72%, #180305 100%);
+    box-shadow: 0 0 38px var(--orb-glow), 0 0 65px var(--orb-glow-2);
+    display: flex; align-items: center; justify-content: center;
+    position: relative; transition: all 0.45s ease;
+    animation: orbFloat 4s ease-in-out infinite;
   }
-  .orb-ring.speaking .orb-core { transform: scale(1.22); box-shadow: 0 0 36px var(--red); }
-  .orb-ring.verifying .orb-core {
-    background: radial-gradient(circle at 38% 35%, #ffe694, var(--gold) 65%, #594400 100%);
-    box-shadow: 0 0 28px var(--gold);
+  .orb-eyes {
+    display: flex; gap: 22px; align-items: center;
   }
-  .orb-ring.muted .orb-core, .orb-ring.stopped .orb-core {
-    background: #2b2628; box-shadow: none; transform: scale(0.85);
+  .orb-eye {
+    width: 18px; height: 6px; border-radius: 4px;
+    background: #ffffff; box-shadow: 0 0 12px #fff, 0 0 20px var(--orb-primary);
+    transform: skewX(-12deg);
   }
-  .orb-state {
-    margin-top: 10px; font-size: 11px; letter-spacing: 0.16em;
-    text-transform: uppercase; color: var(--gold);
-  }
-  @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+  .orb-eye.right { transform: skewX(12deg); }
 
-  .confirm-banner {
-    display: none; background: #1a0c11; border: 1px solid var(--red);
-    border-radius: 12px; padding: 12px; margin-bottom: 10px;
-    box-shadow: 0 0 18px rgba(255, 31, 61, 0.22); flex-shrink: 0;
+  @keyframes pulseRing {
+    0%, 100% { transform: scale(1); opacity: 0.82; }
+    50% { transform: scale(1.06); opacity: 1; }
   }
-  .confirm-banner.visible { display: block; }
-  .confirm-banner p { margin: 0 0 10px; font-size: 13px; color: var(--text); }
-  .confirm-actions { display: flex; gap: 8px; }
+  @keyframes pulseFast {
+    0%, 100% { transform: scale(0.98); opacity: 0.85; }
+    50% { transform: scale(1.11); opacity: 1; }
+  }
+  @keyframes orbFloat {
+    0%, 100% { transform: translateY(0px); }
+    50% { transform: translateY(-4px); }
+  }
 
-  .chat-feed {
-    flex: 1; overflow-y: auto; display: flex; flex-direction: column;
-    gap: 10px; padding: 4px 2px 10px; min-height: 120px;
+  .mode-badge {
+    font-size: 11px; font-weight: 700; letter-spacing: 1.8px; color: var(--orb-primary);
+    padding: 4px 12px; border-radius: 99px; border: 1px solid var(--orb-primary);
+    background: rgba(255,255,255,0.03); margin-bottom: 14px; transition: all 0.45s ease;
   }
-  .msg {
-    max-width: 88%; padding: 10px 12px; border-radius: 14px;
-    font-size: 13.5px; line-height: 1.45; word-wrap: break-word;
+
+  /* 4 Mode Tiles */
+  .mode-grid {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; max-width: 440px;
   }
-  .msg.owner {
-    align-self: flex-end; background: linear-gradient(135deg, #251e09, #151208);
-    border: 1px solid rgba(212, 175, 55, 0.45); color: #fff6dc;
+  .mode-tile {
+    padding: 14px 10px; border-radius: 14px; background: var(--surface);
+    border: 1px solid rgba(255,255,255,0.1); color: var(--text);
+    text-align: center; cursor: pointer; font-weight: 800; font-size: 12px;
+    letter-spacing: 1px; transition: all 0.45s cubic-bezier(0.22, 1, 0.36, 1);
   }
-  .msg.ultron {
-    align-self: flex-start; background: var(--surface-2);
-    border: 1px solid rgba(255, 31, 61, 0.35); color: var(--text);
+  .mode-tile small { display: block; font-weight: 400; color: var(--muted); margin-top: 4px; font-size: 10px; }
+  .mode-tile.active[data-mode="GAME"] {
+    background: linear-gradient(135deg, rgba(0,229,255,0.2), rgba(255,23,68,0.22));
+    border-color: #00e5ff; box-shadow: 0 0 18px rgba(0,229,255,0.35);
   }
-  .msg img {
-    display: block; max-width: 100%; max-height: 200px;
-    border-radius: 10px; margin-bottom: 8px; border: 1px solid var(--gold-dim);
+  .mode-tile.active[data-mode="CLASS"] {
+    background: linear-gradient(135deg, rgba(79,140,255,0.22), rgba(245,197,66,0.2));
+    border-color: #4f8cff; box-shadow: 0 0 18px rgba(79,140,255,0.35);
   }
-  .chips {
-    display: flex; gap: 6px; overflow-x: auto; padding: 6px 0 8px; flex-shrink: 0;
+  .mode-tile.active[data-mode="PROFESSIONAL"] {
+    background: linear-gradient(135deg, rgba(45,225,167,0.22), rgba(212,175,55,0.2));
+    border-color: #2de1a7; box-shadow: 0 0 18px rgba(45,225,167,0.35);
+  }
+  .mode-tile.active[data-mode="FRIEND"] {
+    background: linear-gradient(135deg, rgba(255,159,67,0.22), rgba(224,86,253,0.22));
+    border-color: #ff9f43; box-shadow: 0 0 18px rgba(255,159,67,0.35);
+  }
+
+  /* Quick Action Pills */
+  .quick-row {
+    display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 14px;
   }
   .chip {
-    white-space: nowrap; font-size: 11px; padding: 6px 10px;
-    border-radius: 999px; background: var(--surface);
-    border: 1px solid var(--gold-dim); color: var(--gold-bright);
+    padding: 8px 12px; border-radius: 99px; background: var(--surface-2);
+    border: 1px solid rgba(245,197,66,0.25); color: var(--text);
+    font-size: 12px; cursor: pointer;
   }
-  .composer {
-    display: flex; gap: 8px; padding-top: 6px; border-top: 1px solid var(--line);
-    flex-shrink: 0;
-  }
-  .composer input {
-    flex: 1; background: var(--surface); color: var(--text);
-    border: 1px solid var(--line); border-radius: 12px;
-    padding: 11px 12px; font-size: 14px; outline: none;
-  }
-  .composer input:focus { border-color: var(--gold); }
+  .chip:active { background: rgba(245,197,66,0.2); }
 
-  /* ---- Buttons & Inputs ---- */
-  button {
-    font-family: inherit; cursor: pointer; border-radius: 10px;
-    border: 1px solid var(--gold-dim); background: var(--surface-2);
-    color: var(--gold-bright); padding: 9px 14px; font-size: 12px; font-weight: 600;
-    letter-spacing: 0.04em;
-  }
-  button.primary {
-    background: linear-gradient(135deg, #d4af37, #a88318);
-    color: #08080a; border-color: var(--gold-bright);
-  }
-  button.danger {
-    background: rgba(255, 31, 61, 0.14); color: #ff6b7e;
-    border-color: rgba(255, 31, 61, 0.55);
-  }
-  button.sm { padding: 6px 10px; font-size: 11px; }
-
+  /* Cards & Lists */
   .card {
-    background: var(--surface); border: 1px solid var(--line);
-    border-radius: 14px; padding: 14px; margin-bottom: 12px;
+    background: var(--surface); border: 1px solid rgba(245,197,66,0.18);
+    border-radius: 14px; padding: 12px; margin-bottom: 10px;
   }
-  .card h2 {
-    margin: 0 0 8px; font-size: 13px; letter-spacing: 0.12em;
-    text-transform: uppercase; color: var(--gold-bright);
-    display: flex; align-items: center; justify-content: space-between;
-  }
-  .card p.sub { margin: 0 0 10px; font-size: 12px; color: var(--muted); line-height: 1.4; }
-  label.field { display: block; font-size: 11px; color: var(--muted); margin: 8px 0 4px; }
-  input[type="text"], input[type="password"] {
-    width: 100%; background: #07070a; color: var(--text);
-    border: 1px solid var(--line); border-radius: 9px;
-    padding: 9px 10px; font-size: 13px; outline: none;
-  }
-  input[type="range"] { width: 100%; accent-color: var(--gold); }
-  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-  .between { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+  .card h3 { margin: 0 0 8px; font-size: 14px; color: var(--gold); letter-spacing: 0.4px; }
+  .note { font-size: 11px; color: var(--muted); line-height: 1.4; }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+  .row:last-child { margin-bottom: 0; }
 
-  /* Switch */
-  .switch { position: relative; width: 44px; height: 24px; flex-shrink: 0; }
-  .switch input { opacity: 0; width: 0; height: 0; }
-  .slider {
-    position: absolute; inset: 0; background: #262225;
-    border: 1px solid var(--line); border-radius: 999px; transition: 0.2s;
+  /* Chat Bubbles */
+  .msg {
+    max-width: 88%; padding: 10px 12px; border-radius: 14px; margin-bottom: 8px;
+    font-size: 13.5px; line-height: 1.42; word-wrap: break-word;
   }
-  .slider::before {
-    content: ""; position: absolute; width: 18px; height: 18px; left: 2px; top: 2px;
-    background: #8f8877; border-radius: 50%; transition: 0.2s;
+  .msg.user {
+    margin-left: auto; background: linear-gradient(135deg, rgba(245,197,66,0.24), rgba(255,46,59,0.2));
+    border: 1px solid rgba(245,197,66,0.4);
   }
-  .switch input:checked + .slider {
-    background: rgba(255, 31, 61, 0.25); border-color: var(--red);
+  .msg.assistant {
+    margin-right: auto; background: var(--surface); border: 1px solid rgba(255,255,255,0.1);
   }
-  .switch input:checked + .slider::before {
-    transform: translateX(20px); background: var(--red); box-shadow: 0 0 8px var(--red);
+  .msg-meta { font-size: 10px; color: var(--muted); margin-top: 4px; }
+  .link-card {
+    display: block; margin-top: 6px; padding: 8px; border-radius: 10px;
+    background: rgba(245,197,66,0.08); border: 1px solid rgba(245,197,66,0.25);
+    color: var(--gold); font-size: 12px; cursor: pointer; text-decoration: none;
   }
+  .link-card small { display: block; color: var(--muted); margin-top: 2px; }
 
-  /* ---- 9-dot Pattern Grid ---- */
-  .pattern-wrap {
-    display: flex; flex-direction: column; align-items: center; margin: 10px 0;
+  /* Confirmation bar */
+  .confirm-bar {
+    display: none; background: rgba(255,46,59,0.16); border-top: 1px solid var(--red);
+    border-bottom: 1px solid var(--red); padding: 10px 12px; align-items: center;
+    justify-content: space-between; gap: 8px; flex-shrink: 0;
   }
-  .pattern-pad {
-    position: relative; width: 252px; height: 252px;
-    background: #07070b; border: 1px solid var(--gold-dim);
-    border-radius: 16px; touch-action: none; user-select: none;
-    box-shadow: inset 0 0 24px rgba(255, 31, 61, 0.08);
-  }
-  .pattern-pad svg {
-    position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none;
-  }
-  .p-dot {
-    position: absolute; width: 22px; height: 22px; border-radius: 50%;
-    transform: translate(-50%, -50%);
-    background: #1c1914; border: 2px solid var(--gold-dim);
-    transition: transform 0.12s, background 0.12s, border-color 0.12s;
-  }
-  .p-dot.active {
-    background: var(--red); border-color: var(--gold-bright);
-    transform: translate(-50%, -50%) scale(1.25);
-    box-shadow: 0 0 14px var(--red);
-  }
-  .progress-bar {
-    height: 8px; width: 100%; background: #16151c;
-    border-radius: 999px; overflow: hidden; margin: 8px 0;
-  }
-  .progress-fill {
-    height: 100%; width: 0%;
-    background: linear-gradient(90deg, var(--red), var(--gold-bright));
-    transition: width 0.25s ease;
-  }
+  .confirm-bar.show { display: flex; }
+  .confirm-text { font-size: 12px; flex: 1; }
 
-  /* ---- ADB slots ---- */
-  .slot-row {
-    display: flex; align-items: center; gap: 8px; margin-bottom: 8px;
+  /* Command Bar */
+  .composer {
+    padding: 8px 10px; background: rgba(6,6,10,0.96);
+    border-top: 1px solid var(--border); flex-shrink: 0;
   }
-  .slot-label { font-size: 11px; color: var(--gold); width: 92px; flex-shrink: 0; }
-  .slot-light {
-    width: 10px; height: 10px; border-radius: 50%;
-    background: #47141d; border: 1px solid #ff4d66; flex-shrink: 0;
+  .composer-tools {
+    display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px;
+    font-size: 11px; color: var(--muted);
   }
-  .slot-light.on { background: var(--ok); border-color: var(--ok); box-shadow: 0 0 8px var(--ok); }
-
-  /* ---- Settings lock overlay ---- */
-  .lock-screen {
-    flex: 1; display: flex; flex-direction: column;
-    align-items: center; justify-content: center; text-align: center; gap: 14px;
-    padding: 28px;
+  .composer-row { display: flex; align-items: center; gap: 8px; }
+  .cmd-input {
+    flex: 1; height: 42px; border-radius: 12px; border: 1px solid rgba(245,197,66,0.3);
+    background: #101018; color: var(--text); padding: 0 12px; font-size: 14px; outline: none;
   }
-  .lock-badge {
-    width: 72px; height: 72px; border-radius: 50%;
-    border: 2px solid var(--gold); background: rgba(255, 31, 61, 0.08);
+  .cmd-input:focus { border-color: var(--orb-primary); }
+  .send-btn {
+    width: 44px; height: 42px; border-radius: 12px; border: none;
+    background: linear-gradient(135deg, var(--gold), var(--red));
+    color: #050507; font-weight: 900; font-size: 18px; cursor: pointer;
     display: flex; align-items: center; justify-content: center;
-    box-shadow: 0 0 24px rgba(255, 31, 61, 0.22);
-    font-size: 28px; color: var(--gold-bright);
+  }
+  .mini-btn {
+    padding: 5px 10px; border-radius: 8px; border: 1px solid rgba(245,197,66,0.28);
+    background: var(--surface-2); color: var(--text); font-size: 11px; cursor: pointer;
+  }
+  .mini-btn.danger { border-color: var(--red); color: #ff8a90; }
+  .mini-btn.gold { background: var(--gold); color: #050507; font-weight: 700; border-color: var(--gold); }
+
+  /* Inputs in settings */
+  .field { margin-bottom: 10px; }
+  .field label { display: block; font-size: 11px; color: var(--muted); margin-bottom: 4px; }
+  .field input, .field select, .field textarea {
+    width: 100%; padding: 9px 10px; border-radius: 9px;
+    border: 1px solid rgba(255,255,255,0.14); background: #07070c; color: var(--text);
+    font-size: 13px;
   }
 
-  /* ---- Lists (Memory / Data Sent / Trace) ---- */
-  .log-list { display: flex; flex-direction: column; gap: 6px; max-height: 260px; overflow-y: auto; }
-  .log-item {
-    background: #07070a; border: 1px solid rgba(212, 175, 55, 0.14);
-    border-radius: 9px; padding: 8px 10px; font-size: 11.5px; line-height: 1.4;
+  .status-dot {
+    width: 10px; height: 10px; border-radius: 50%; display: inline-block; margin-right: 6px;
+    background: #666;
   }
-  .log-meta { color: var(--gold); font-size: 10px; margin-bottom: 2px; }
-  .trace-line {
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    font-size: 11px; padding: 6px 8px; border-bottom: 1px solid rgba(255,255,255,0.05);
-    line-height: 1.35;
-  }
-  .trace-line.SEC { color: #ff6b7e; }
-  .trace-line.WARN { color: var(--gold-bright); }
-  .trace-line.ERR { color: var(--red); }
+  .status-dot.on { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
+  .status-dot.off { background: var(--red); box-shadow: 0 0 8px var(--red); }
 
-  /* ---- Photo editor ---- */
-  .canvas-box {
-    width: 100%; background: #07070a; border: 1px solid var(--gold-dim);
-    border-radius: 12px; display: flex; align-items: center; justify-content: center;
-    min-height: 220px; overflow: hidden; margin-bottom: 10px;
+  /* Bottom Navigation */
+  .bottombar {
+    height: 58px; display: flex; background: rgba(6,6,10,0.98);
+    border-top: 1px solid var(--border); flex-shrink: 0;
   }
-  #editor-canvas { max-width: 100%; max-height: 300px; display: block; }
+  .nav-btn {
+    flex: 1; background: none; border: none; color: var(--muted);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 2px; font-size: 10px; cursor: pointer;
+  }
+  .nav-btn span.ico { font-size: 17px; }
+  .nav-btn.active { color: var(--orb-primary); font-weight: 700; }
 
-  /* ---- Bottom nav ---- */
-  nav {
-    display: grid; grid-template-columns: repeat(4, 1fr);
-    border-top: 1px solid var(--line); background: #07070a;
-    padding: 6px 6px 10px;
+  .pill-status {
+    font-size: 10px; font-weight: 700; padding: 2px 8px; border-radius: 99px;
+    border: 1px solid rgba(255,255,255,0.15);
   }
-  nav button {
-    border: none; background: transparent; color: var(--muted);
-    font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase;
-    padding: 8px 4px; border-radius: 10px;
-  }
-  nav button.active {
-    color: var(--gold-bright);
-    background: rgba(255, 31, 61, 0.12);
-    box-shadow: inset 0 1px 0 var(--red);
-  }
+  .pill-RUNNING { color: var(--gold); border-color: var(--gold); }
+  .pill-DONE { color: var(--ok); border-color: var(--ok); }
+  .pill-CANCELLED, .pill-FAILED { color: var(--red); border-color: var(--red); }
 </style>
 </head>
-<body>
+<body class="mode-NORMAL">
 <div class="app">
-  <header>
-    <div class="brand">
-      <div class="brand-mark"><span></span></div>
-      <h1>ULTRON</h1>
+
+  <!-- Top Bar -->
+  <header class="topbar">
+    <div class="topbar-left">
+      <button id="btnMenu" class="icon-btn" title="Menu">&#9776;</button>
+      <div class="brand">
+        <span class="brand-dot"></span>
+        <span>ULTRON</span>
+      </div>
     </div>
-    <div class="status-pills">
-      <div class="pill"><span class="dot" id="pill-mic-dot"></span><span id="pill-mic-txt">Mic</span></div>
-      <div class="pill"><span class="dot" id="pill-voice-dot"></span><span id="pill-voice-txt">Voice</span></div>
+    <div class="topbar-right">
+      <button id="btnBell" class="icon-btn" title="Notifications">
+        &#128276;
+        <span id="notifBadge" class="badge">0</span>
+      </button>
+      <button id="btnGear" class="icon-btn" title="Settings (Fingerprint)">&#9881;</button>
     </div>
   </header>
 
-  <main>
-    <!-- TAB 1: ASSISTANT / CHAT -->
-    <section class="tab-panel active" id="tab-chat">
-      <div class="orb-wrap">
-        <div class="orb-ring" id="orb-ring">
-          <div class="orb-core"></div>
+  <!-- Slide-out Drawer -->
+  <div id="drawerBackdrop" class="drawer-backdrop"></div>
+  <nav id="drawer" class="drawer">
+    <div class="drawer-title">ULTRON MENU</div>
+    <button class="drawer-item" data-nav="home">&#127968; Home</button>
+    <button class="drawer-item" data-nav="chat">&#128172; Chat</button>
+    <button class="drawer-item" data-nav="history">&#128340; History</button>
+    <button class="drawer-item" data-nav="tasks">&#9889; Tasks</button>
+    <button class="drawer-item" data-nav="profile">&#128100; Profile</button>
+    <button class="drawer-item" data-nav="notifications">&#128276; Notifications</button>
+    <button id="drawerCamera" class="drawer-item">&#128247; Camera &amp; Object View</button>
+    <button id="drawerGallery" class="drawer-item">&#128444; Gallery Lab &amp; Editor</button>
+    <button class="drawer-item" data-nav="datasent">&#128228; Data Sent Log</button>
+    <button class="drawer-item" data-nav="trace">&#128269; Trace Diagnostics</button>
+    <button id="drawerSettings" class="drawer-item">&#128274; Settings (Fingerprint)</button>
+    <button class="drawer-item" data-nav="about">&#8505; About</button>
+  </nav>
+
+  <!-- Pending Confirmation Banner -->
+  <div id="confirmBar" class="confirm-bar">
+    <div id="confirmText" class="confirm-text">Confirm action?</div>
+    <button id="btnConfirmYes" class="mini-btn gold">Yes</button>
+    <button id="btnConfirmNo" class="mini-btn danger">No</button>
+  </div>
+
+  <!-- Main Content -->
+  <main id="contentArea" class="content">
+
+    <!-- HOME -->
+    <section id="page-home" class="page active">
+      <div class="hero">
+        <h1 class="greeting">Hello Surya!</h1>
+        <div id="listenerStatus" class="sub-status">Standby • Tap orb to start listening</div>
+
+        <div id="orbTap" class="orb-wrap" title="Tap to toggle listening">
+          <div id="micRing" class="mic-ring"></div>
+          <div class="orb-core">
+            <div class="orb-eyes">
+              <span class="orb-eye"></span>
+              <span class="orb-eye right"></span>
+            </div>
+          </div>
         </div>
-        <div class="orb-state" id="orb-state">Initializing...</div>
-      </div>
 
-      <div class="confirm-banner" id="confirm-banner">
-        <p id="confirm-text"></p>
-        <div class="confirm-actions">
-          <button class="primary" onclick="sendQuick('yes')">YES, CONTINUE</button>
-          <button class="danger" onclick="cancelPending()">NO, CANCEL</button>
+        <div id="modeBadge" class="mode-badge">NORMAL MODE</div>
+
+        <div class="mode-grid">
+          <button class="mode-tile" data-mode="GAME">GAME MODE<small>Performance focus</small></button>
+          <button class="mode-tile" data-mode="CLASS">CLASS MODE<small>Quiet study helper</small></button>
+          <button class="mode-tile" data-mode="PROFESSIONAL">PROFESSIONAL MODE<small>Work &amp; email</small></button>
+          <button class="mode-tile" data-mode="FRIEND">FRIEND MODE<small>Relaxed chat</small></button>
         </div>
-      </div>
 
-      <div class="chat-feed" id="chat-feed">
-        <div class="msg ultron">Local vault online. Enrol your voice in Settings (fingerprint-locked) so I answer only you.</div>
-      </div>
-
-      <div class="chips">
-        <button class="chip" onclick="sendQuick('Ultron, hi')">Hi</button>
-        <button class="chip" onclick="sendQuick('Increase volume')">Volume +</button>
-        <button class="chip" onclick="sendQuick('Decrease brightness on phone 2')">Bright - P2</button>
-        <button class="chip" onclick="sendQuick('What is this')">What is this</button>
-        <button class="chip" onclick="sendQuick('What\'s on the screen')">Read screen</button>
-        <button class="chip" onclick="sendQuick('What is the new message')">New message</button>
-      </div>
-
-      <div class="composer">
-        <input id="chat-input" type="text" placeholder="Type a command for Ultron..." onkeydown="if(event.key==='Enter')submitChat()" />
-        <button class="primary" onclick="submitChat()">SEND</button>
+        <div class="quick-row">
+          <button id="qaTime" class="chip">Time</button>
+          <button id="qaBattery" class="chip">Battery</button>
+          <button id="qaSummary" class="chip">Daily Summary</button>
+          <button id="qaObjects" class="chip">Object View</button>
+          <button id="qaPage" class="chip">Read Page</button>
+          <button id="qaGallery" class="chip">Best Photo</button>
+        </div>
       </div>
     </section>
 
-    <!-- TAB 2: CAMERA & PHOTO EDITOR -->
-    <section class="tab-panel" id="tab-photo">
+    <!-- CHAT -->
+    <section id="page-chat" class="page">
+      <div id="chatList"></div>
+    </section>
+
+    <!-- HISTORY -->
+    <section id="page-history" class="page">
       <div class="card">
-        <h2>CameraX Optics</h2>
+        <h3>Conversation History</h3>
+        <div id="historyList" class="note">No conversations yet.</div>
+      </div>
+    </section>
+
+    <!-- TASKS -->
+    <section id="page-tasks" class="page">
+      <div class="card">
         <div class="row">
-          <button class="primary" onclick="openCamera(false)">Open Camera</button>
-          <button class="danger" onclick="openCamera(true)">What Is This?</button>
-          <button onclick="loadLatestPhoto()">Load Latest</button>
+          <h3 style="margin:0;">Active &amp; Recent Tasks</h3>
+          <button id="btnRefreshTasks" class="mini-btn">Refresh</button>
         </div>
-      </div>
-      <div class="card">
-        <h2>Photo Editor</h2>
-        <div class="canvas-box">
-          <canvas id="editor-canvas" width="320" height="240"></canvas>
-        </div>
-        <div class="row" style="margin-bottom:8px;">
-          <button class="sm" onclick="rotatePhoto()">Rotate 90°</button>
-          <button class="sm" onclick="setCropMode('full')">Full</button>
-          <button class="sm" onclick="setCropMode('square')">Crop 1:1</button>
-          <button class="sm" onclick="setCropMode('4x3')">Crop 4:3</button>
-          <button class="sm" onclick="resetEditor()">Reset</button>
-        </div>
-        <label class="field">Brightness (<span id="val-bright">100</span>%)</label>
-        <input type="range" id="ed-bright" min="40" max="180" value="100" oninput="renderEditor()" />
-        <label class="field">Contrast (<span id="val-contrast">100</span>%)</label>
-        <input type="range" id="ed-contrast" min="40" max="180" value="100" oninput="renderEditor()" />
-        <div class="row" style="margin-top:10px;">
-          <button class="primary" onclick="saveEditedPhoto()">Save Photo</button>
-          <button onclick="sharePhotoEditor()">Edit in Photo App</button>
-        </div>
-        <p class="sub" id="editor-status" style="margin-top:8px;"></p>
+        <div id="tasksList" class="note">No tasks recorded yet.</div>
       </div>
     </section>
 
-    <!-- TAB 3: SETTINGS (FINGERPRINT LOCKED) -->
-    <section class="tab-panel" id="tab-settings">
-      <div class="lock-screen" id="settings-locked">
-        <div class="lock-badge">◈</div>
-        <h2 style="margin:0;color:var(--gold-bright);letter-spacing:0.16em;">SETTINGS LOCKED</h2>
-        <p style="margin:0;color:var(--muted);font-size:13px;max-width:260px;">
-          Protected by fingerprint lock. Verify your identity to access privacy, voice profile, ADB slots, memory, and device unlock.
-        </p>
-        <button class="primary" onclick="requestUnlock()">Unlock with Fingerprint</button>
+    <!-- PROFILE -->
+    <section id="page-profile" class="page">
+      <div class="card">
+        <h3>Owner Profile — Surya</h3>
+        <div id="profileDetails" class="note">Loading profile...</div>
+      </div>
+      <div class="card">
+        <h3>Quick Access</h3>
+        <div class="row">
+          <button id="btnProfileSettings" class="mini-btn gold">Open Settings (Fingerprint)</button>
+          <button id="btnProfileTrace" class="mini-btn">View Trace</button>
+          <button id="btnProfileDataSent" class="mini-btn">Data Sent</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- NOTIFICATIONS -->
+    <section id="page-notifications" class="page">
+      <div class="card">
+        <div class="row">
+          <h3 style="margin:0;">Notifications</h3>
+          <button id="btnRefreshNotifs" class="mini-btn">Refresh</button>
+        </div>
+        <div class="note" style="margin-bottom:8px;">WhatsApp, Instagram, SMS, and Gmail. Replies always ask for your yes before sending.</div>
+        <div id="notifList"></div>
+      </div>
+    </section>
+
+    <!-- DATA SENT -->
+    <section id="page-datasent" class="page">
+      <div class="card">
+        <div class="row">
+          <h3 style="margin:0;">Data Sent Log</h3>
+          <button id="btnClearDataSent" class="mini-btn danger">Clear</button>
+        </div>
+        <div class="note" style="margin-bottom:8px;">Shows only owner-approved requests sent to Gemini. No analytics, ads, or crash reporting.</div>
+        <div id="dataSentList"></div>
+      </div>
+    </section>
+
+    <!-- TRACE -->
+    <section id="page-trace" class="page">
+      <div class="card">
+        <div class="row">
+          <h3 style="margin:0;">Trace Diagnostics</h3>
+          <button id="btnRefreshTrace" class="mini-btn">Refresh</button>
+        </div>
+        <div class="note" style="margin-bottom:8px;">Logs never include message bodies, audio, photos, API keys, or passwords.</div>
+        <div id="traceList"></div>
+      </div>
+    </section>
+
+    <!-- ABOUT -->
+    <section id="page-about" class="page">
+      <div class="card">
+        <h3>About Ultron</h3>
+        <p class="note">Personal single-owner Android AI assistant for Surya. Package: com.ultron.assistant. Android 8.0+ (API 26).</p>
+        <p class="note"><strong>Never built:</strong> phone unlock, analytics/ads/crash SDKs, replies to non-owner voices, face recognition, or arbitrary shell access from JavaScript.</p>
+        <p class="note"><strong>Models:</strong> gemini-3.5-flash-lite first, gemini-3.5-flash second (v1beta, v1 only after 404). Never calls 2.5 models.</p>
+      </div>
+    </section>
+
+    <!-- SETTINGS (FINGERPRINT LOCKED) -->
+    <section id="page-settings" class="page">
+      <div id="settingsLockedBox" class="card">
+        <h3>&#128274; Settings Locked</h3>
+        <p class="note">Fingerprint (BIOMETRIC_STRONG) authentication is required to open Ultron Settings.</p>
+        <button id="btnUnlockSettings" class="mini-btn gold">Authenticate with Fingerprint</button>
       </div>
 
-      <div id="settings-unlocked" style="display:none;">
-        <div class="between" style="margin-bottom:10px;">
-          <span style="font-size:11px;color:var(--gold);letter-spacing:0.12em;">SETTINGS UNLOCKED</span>
-          <button class="sm danger" onclick="lockSettings()">Lock Settings</button>
-        </div>
-
-        <!-- Privacy & Gemini -->
+      <div id="settingsContent" style="display:none;">
+        <!-- Gemini Key -->
         <div class="card">
-          <h2>Privacy &amp; Gemini</h2>
-          <div class="between" style="margin-bottom:10px;">
-            <div>
-              <div style="font-size:13px;font-weight:600;">Allow photos and screen text to Gemini</div>
-              <div style="font-size:11px;color:var(--muted);">Off by default. Still asks confirmation before sending.</div>
+          <h3>Gemini API Key</h3>
+          <div class="field">
+            <label for="inpGeminiKey">API Key (stored encrypted locally)</label>
+            <div class="row">
+              <input id="inpGeminiKey" type="password" placeholder="Paste Gemini API key" />
+              <button id="btnToggleKey" class="mini-btn">Show</button>
             </div>
-            <label class="switch">
-              <input type="checkbox" id="sw-allow-media" onchange="saveMediaSwitch()" />
-              <span class="slider"></span>
-            </label>
           </div>
-          <label class="field">Gemini API Key (encrypted locally via Keystore)</label>
-          <input type="password" id="inp-api-key" placeholder="Enter key to update..." />
-          <label class="field">Owner Name (used when answering calls)</label>
-          <input type="text" id="inp-owner-name" placeholder="Surya" />
-          <div class="row" style="margin-top:10px;">
-            <button class="primary sm" onclick="savePrivacyConfig()">Save Key &amp; Name</button>
-            <button class="sm" onclick="toggleListening(true)">Start Listening</button>
-            <button class="sm danger" onclick="toggleListening(false)">Stop Listening</button>
+          <button id="btnSaveKey" class="mini-btn gold">Save Key</button>
+          <span id="keySaveMsg" class="note" style="margin-left:8px;"></span>
+        </div>
+
+        <!-- Voice Enrolment & Protection -->
+        <div class="card">
+          <h3>Owner Voice Protection</h3>
+          <div id="bgListenStatus" class="note" style="margin-bottom:6px;"></div>
+          <p class="note">Voice matching is approximate. Say the short phrase 5 times to enrol. Non-matching voices are dropped before transcription and logged in Trace as "Voice not recognised, ignored".</p>
+          <div class="field">
+            <label for="inpVoicePhrase">Enrolment phrase</label>
+            <input id="inpVoicePhrase" type="text" value="Hey Ultron, it is Surya" />
+          </div>
+          <div id="voiceEnrollStatus" class="note" style="margin-bottom:8px;">Not enrolled yet.</div>
+          <div class="row">
+            <button id="btnCaptureSample" class="mini-btn gold">Record Sample</button>
+            <button id="btnResetVoice" class="mini-btn danger">Re-enrol / Reset</button>
           </div>
         </div>
 
-        <!-- Owner Voice Profile -->
+        <!-- Speech & Auto Scroll -->
         <div class="card">
-          <h2>Owner Voice Profile <span id="voice-count-badge" style="color:var(--red);">0/5</span></h2>
-          <p class="sub" id="enrol-status">Until 5 short phrases are saved, Ultron answers nothing.</p>
-          <div class="progress-bar"><div class="progress-fill" id="enrol-progress"></div></div>
-          <label class="field">Voice match strictness (<span id="val-threshold">0.78</span>)</label>
-          <input type="range" id="rng-threshold" min="0.60" max="0.92" step="0.02" value="0.78" onchange="saveThreshold()" oninput="document.getElementById('val-threshold').textContent=this.value" />
-          <div class="row" style="margin-top:8px;">
-            <button class="primary sm" onclick="startEnrolment()">Re-enrol</button>
-            <button class="sm" onclick="cancelEnrolment()">Cancel</button>
+          <h3>Speech, Language &amp; Auto Scroll</h3>
+          <div class="row">
+            <span style="font-size:13px;">Auto Scroll Chat</span>
+            <input id="chkAutoScrollSettings" type="checkbox" checked />
           </div>
-        </div>
-
-        <!-- Device Unlock: Exact 9-Dot Pattern -->
-        <div class="card">
-          <h2>Device Unlock · 9-Dot Pattern</h2>
-          <p class="sub">
-            Draw your 3×3 lockscreen pattern below and save it. Stored encrypted on this device only.
-            Replayed via ADB only when your voice matches the owner profile.
-          </p>
-          <div class="pattern-wrap">
-            <div class="pattern-pad" id="pattern-pad">
-              <svg id="pattern-svg" viewBox="0 0 252 252"></svg>
-            </div>
-            <div id="pattern-info" style="font-size:11px;color:var(--gold);margin-top:8px;">No pattern saved</div>
+          <div class="field">
+            <label for="selVoice">Installed English Voice</label>
+            <select id="selVoice"></select>
           </div>
-          <div class="row" style="justify-content:center;">
-            <button class="primary sm" onclick="savePattern()">Save Pattern</button>
-            <button class="sm" onclick="resetDrawnPattern()">Redraw</button>
-            <button class="sm danger" onclick="clearSavedPattern()">Clear Saved</button>
-          </div>
-          <details style="margin-top:10px;font-size:11px;color:var(--muted);">
-            <summary style="cursor:pointer;color:var(--gold);">Calibrate lockscreen 3×3 grid position</summary>
-            <label class="field">Top % (<span id="lbl-top">56</span>)</label>
-            <input type="range" id="bnd-top" min="30" max="75" value="56" oninput="document.getElementById('lbl-top').textContent=this.value" />
-            <label class="field">Bottom % (<span id="lbl-bot">86</span>)</label>
-            <input type="range" id="bnd-bot" min="55" max="96" value="86" oninput="document.getElementById('lbl-bot').textContent=this.value" />
-            <label class="field">Left % (<span id="lbl-left">19</span>)</label>
-            <input type="range" id="bnd-left" min="5" max="40" value="19" oninput="document.getElementById('lbl-left').textContent=this.value" />
-            <label class="field">Right % (<span id="lbl-right">81</span>)</label>
-            <input type="range" id="bnd-right" min="60" max="95" value="81" oninput="document.getElementById('lbl-right').textContent=this.value" />
-            <button class="sm" style="margin-top:6px;" onclick="saveBounds()">Save Grid Bounds</button>
-          </details>
-        </div>
-
-        <!-- 3 ADB Device Slots -->
-        <div class="card">
-          <h2>ADB Device Slots</h2>
-          <p class="sub">Shizuku runs commands when active; Termux RUN_COMMAND is fallback only.</p>
-          <div class="slot-row">
-            <span class="slot-light" id="light-p1"></span>
-            <span class="slot-label">Phone 1 (hand)</span>
-            <input type="text" id="adb-p1" placeholder="local or device ID" />
-          </div>
-          <div class="slot-row">
-            <span class="slot-light" id="light-p2"></span>
-            <span class="slot-label">Phone 2</span>
-            <input type="text" id="adb-p2" placeholder="serial or ip:port" />
-          </div>
-          <div class="slot-row">
-            <span class="slot-light" id="light-p3"></span>
-            <span class="slot-label">Phone 3</span>
-            <input type="text" id="adb-p3" placeholder="serial or ip:port" />
+          <div class="field">
+            <label for="inpLang">Language tag (e.g. en-IN, en-GB, en-US)</label>
+            <input id="inpLang" type="text" value="en-IN" />
           </div>
           <div class="row">
-            <button class="primary sm" onclick="saveAdbSlots()">Save Slots</button>
-            <button class="sm" onclick="refreshAdbStatuses()">Check Status</button>
-            <button class="sm" onclick="requestShizuku()">Allow Shizuku</button>
+            <div class="field" style="flex:1;">
+              <label for="inpRate">Rate</label>
+              <input id="inpRate" type="number" step="0.05" min="0.6" max="1.5" value="0.96" />
+            </div>
+            <div class="field" style="flex:1;">
+              <label for="inpPitch">Pitch</label>
+              <input id="inpPitch" type="number" step="0.05" min="0.6" max="1.3" value="0.86" />
+            </div>
           </div>
-        </div>
-
-        <!-- System Permissions -->
-        <div class="card">
-          <h2>System Access</h2>
           <div class="row">
-            <button class="sm" onclick="openA11ySettings()">Accessibility Settings</button>
-            <button class="sm" onclick="openNotifSettings()">Notification Access</button>
+            <button id="btnSaveSpeech" class="mini-btn gold">Save Speech</button>
+            <button id="btnTestSpeak" class="mini-btn">Test Male Voice</button>
           </div>
         </div>
 
-        <!-- Data Sent Log -->
+        <!-- Android Helper Services -->
         <div class="card">
-          <h2>Data Sent Log</h2>
-          <div class="row" style="margin-bottom:8px;">
-            <button class="sm" onclick="refreshDataSent()">Refresh</button>
-            <button class="sm danger" onclick="clearDataSent()">Clear Log</button>
+          <h3>System Services &amp; Shizuku</h3>
+          <div id="shizukuStatusLine" class="note" style="margin-bottom:6px;"></div>
+          <div id="termuxStatusLine" class="note" style="margin-bottom:8px;"></div>
+          <div class="row">
+            <button id="btnReqShizuku" class="mini-btn gold">Request Shizuku</button>
+            <button id="btnOpenAcc" class="mini-btn">Accessibility</button>
+            <button id="btnOpenNotifAccess" class="mini-btn">Notifications</button>
           </div>
-          <div class="log-list" id="data-sent-list"></div>
+        </div>
+
+        <!-- Phones 1, 2, 3 -->
+        <div class="card">
+          <h3>Phones (ADB IDs &amp; Companion Pairing)</h3>
+          <div class="field">
+            <label><span id="dotP1" class="status-dot on"></span>Phone 1 (In Hand, Default) ADB ID</label>
+            <div class="row">
+              <input id="inpP1Adb" type="text" placeholder="Optional ADB serial" />
+              <button id="btnTestP1" class="mini-btn">Test</button>
+            </div>
+          </div>
+          <div class="field">
+            <label><span id="dotP2" class="status-dot off"></span>Phone 2 ADB ID / Endpoint / Token</label>
+            <input id="inpP2Adb" type="text" placeholder="ADB ID" style="margin-bottom:4px;" />
+            <input id="inpP2Endpoint" type="text" placeholder="http://127.0.0.1:8765 or https://..." style="margin-bottom:4px;" />
+            <input id="inpP2Token" type="password" placeholder="Companion pairing token" />
+            <div class="row" style="margin-top:6px;">
+              <button id="btnSaveP2" class="mini-btn gold">Save P2</button>
+              <button id="btnTestP2" class="mini-btn">Test P2</button>
+            </div>
+          </div>
+          <div class="field">
+            <label><span id="dotP3" class="status-dot off"></span>Phone 3 ADB ID / Endpoint / Token</label>
+            <input id="inpP3Adb" type="text" placeholder="ADB ID" style="margin-bottom:4px;" />
+            <input id="inpP3Endpoint" type="text" placeholder="http://127.0.0.1:8766 or https://..." style="margin-bottom:4px;" />
+            <input id="inpP3Token" type="password" placeholder="Companion pairing token" />
+            <div class="row" style="margin-top:6px;">
+              <button id="btnSaveP3" class="mini-btn gold">Save P3</button>
+              <button id="btnTestP3" class="mini-btn">Test P3</button>
+            </div>
+          </div>
+          <div id="phoneTestMsg" class="note"></div>
+        </div>
+
+        <!-- Email OAuth -->
+        <div class="card">
+          <h3>Email (OAuth Only — No Passwords)</h3>
+          <p class="note">Email requires a Google Cloud or provider OAuth setup. Ultron never stores an email password.</p>
+          <div class="field">
+            <label for="inpOAuthClient">OAuth Client ID</label>
+            <input id="inpOAuthClient" type="text" placeholder="Google OAuth client ID" />
+          </div>
+          <div class="field">
+            <label for="inpOAuthEmail">Email Address</label>
+            <input id="inpOAuthEmail" type="email" placeholder="you@gmail.com" />
+          </div>
+          <div class="field">
+            <label for="inpOAuthToken">OAuth Access Token (stored encrypted)</label>
+            <input id="inpOAuthToken" type="password" placeholder="Paste OAuth access token" />
+          </div>
+          <button id="btnSaveOAuth" class="mini-btn gold">Save OAuth</button>
         </div>
 
         <!-- Memory -->
         <div class="card">
-          <h2>Memory</h2>
-          <div class="row" style="margin-bottom:8px;">
-            <input type="text" id="mem-search" placeholder="Search local memory..." style="flex:1;" oninput="refreshMemory()" />
-            <button class="sm danger" onclick="clearMemory()">Clear</button>
+          <h3>Local Memory</h3>
+          <div class="row">
+            <input id="inpMemSearch" type="text" placeholder="Search memory..." style="flex:1;padding:7px;border-radius:8px;background:#07070c;border:1px solid rgba(255,255,255,0.14);color:#fff;" />
+            <button id="btnSearchMem" class="mini-btn">Search</button>
+            <button id="btnClearMem" class="mini-btn danger">Clear All</button>
           </div>
-          <div class="log-list" id="memory-list"></div>
+          <div id="memoryList" style="margin-top:8px;"></div>
+        </div>
+
+        <!-- Emergency Wipe -->
+        <div class="card" style="border-color: var(--red);">
+          <h3 style="color: var(--red);">Emergency Wipe</h3>
+          <p class="note">Stops listening first, then deletes conversations, memory, voice profile, API key, saved notifications, Ultron's internal photos, ADB IDs, temp files, and logs. Never touches your device gallery or other apps.</p>
+          <button id="btnEmergencyWipe" class="mini-btn danger">Wipe All Ultron Data</button>
         </div>
       </div>
     </section>
 
-    <!-- TAB 4: SANITIZED TRACE -->
-    <section class="tab-panel" id="tab-trace">
-      <div class="between" style="margin-bottom:8px;">
-        <span style="font-size:12px;color:var(--gold-bright);letter-spacing:0.14em;">LIVE TRACE (NO BODIES / CLIPS / PHOTOS)</span>
-        <button class="sm danger" onclick="clearTrace()">Clear</button>
-      </div>
-      <div class="card" style="padding:6px;flex:1;overflow-y:auto;" id="trace-box"></div>
-    </section>
   </main>
 
-  <nav>
-    <button class="active" data-tab="chat" onclick="switchTab('chat')">Core</button>
-    <button data-tab="photo" onclick="switchTab('photo')">Photo</button>
-    <button data-tab="settings" onclick="switchTab('settings')">Settings</button>
-    <button data-tab="trace" onclick="switchTab('trace')">Trace</button>
+  <!-- Command Composer -->
+  <div class="composer">
+    <div class="composer-tools">
+      <label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
+        <input id="chkAutoScroll" type="checkbox" checked /> Auto Scroll
+      </label>
+      <div style="display:flex;gap:6px;">
+        <button id="btnMuteToggle" class="mini-btn">Mute</button>
+        <button id="btnStopSpeak" class="mini-btn">Stop</button>
+      </div>
+    </div>
+    <div class="composer-row">
+      <input id="cmdInput" class="cmd-input" type="text" placeholder="Type a command for Ultron..." />
+      <button id="btnSend" class="send-btn" title="Send">&#10148;</button>
+    </div>
+  </div>
+
+  <!-- Bottom Bar -->
+  <nav class="bottombar">
+    <button class="nav-btn active" data-tab="home"><span class="ico">&#127968;</span>Home</button>
+    <button class="nav-btn" data-tab="chat"><span class="ico">&#128172;</span>Chat</button>
+    <button class="nav-btn" data-tab="history"><span class="ico">&#128340;</span>History</button>
+    <button class="nav-btn" data-tab="tasks"><span class="ico">&#9889;</span>Tasks</button>
+    <button class="nav-btn" data-tab="profile"><span class="ico">&#128100;</span>Profile</button>
   </nav>
 </div>
 
 <script>
-const bridge = window.UltronBridge || null;
+(function() {
+  const hasBridge = () => typeof window.UltronBridge !== "undefined";
+  let currentMode = "NORMAL";
+  let autoScroll = true;
 
-// ---- Tabs ----
-function switchTab(name) {
-  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
-  document.getElementById('tab-' + name).classList.add('active');
-  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
-  if (name === 'settings') syncSettingsUI();
-  if (name === 'trace') refreshTrace();
-  if (name === 'photo') loadLatestPhoto();
-}
+  const contentArea = document.getElementById("contentArea");
+  const drawer = document.getElementById("drawer");
+  const drawerBackdrop = document.getElementById("drawerBackdrop");
+  const modeBadge = document.getElementById("modeBadge");
+  const micRing = document.getElementById("micRing");
+  const listenerStatus = document.getElementById("listenerStatus");
+  const notifBadge = document.getElementById("notifBadge");
+  const confirmBar = document.getElementById("confirmBar");
+  const confirmText = document.getElementById("confirmText");
+  const cmdInput = document.getElementById("cmdInput");
+  const chkAutoScroll = document.getElementById("chkAutoScroll");
+  const chkAutoScrollSettings = document.getElementById("chkAutoScrollSettings");
 
-// ---- Chat ----
-function addChatBubble(role, text, photoBase64) {
-  const feed = document.getElementById('chat-feed');
-  const div = document.createElement('div');
-  div.className = 'msg ' + (role === 'owner' ? 'owner' : 'ultron');
-  if (photoBase64) {
-    const img = document.createElement('img');
-    img.src = 'data:image/jpeg;base64,' + photoBase64;
-    div.appendChild(img);
+  function openDrawer() {
+    drawer.classList.add("open");
+    drawerBackdrop.classList.add("open");
   }
-  const p = document.createElement('div');
-  p.textContent = text;
-  div.appendChild(p);
-  feed.appendChild(div);
-  feed.scrollTop = feed.scrollHeight;
-}
-function submitChat() {
-  const inp = document.getElementById('chat-input');
-  const val = inp.value.trim();
-  if (!val) return;
-  inp.value = '';
-  sendQuick(val);
-}
-function sendQuick(text) {
-  document.getElementById('confirm-banner').classList.remove('visible');
-  if (bridge) bridge.sendTextCommand(text);
-  else addChatBubble('owner', text);
-}
-function cancelPending() {
-  document.getElementById('confirm-banner').classList.remove('visible');
-  if (bridge) bridge.cancelPending();
-}
-
-// ---- Settings / Biometric Lock ----
-function requestUnlock() {
-  if (bridge) bridge.requestSettingsUnlock();
-  else applySettingsLock(true);
-}
-function lockSettings() {
-  if (bridge) bridge.lockSettings();
-  else applySettingsLock(false);
-}
-function applySettingsLock(unlocked) {
-  document.getElementById('settings-locked').style.display = unlocked ? 'none' : 'flex';
-  document.getElementById('settings-unlocked').style.display = unlocked ? 'block' : 'none';
-  if (unlocked) syncSettingsData();
-}
-function syncSettingsUI() {
-  if (!bridge) return;
-  const st = JSON.parse(bridge.getStatusJson());
-  applySettingsLock(!!st.settingsUnlocked);
-  updateHeaderPills(st);
-}
-function updateHeaderPills(st) {
-  document.getElementById('pill-mic-dot').className = 'dot ' + (st.listening ? 'on' : '');
-  document.getElementById('pill-voice-dot').className = 'dot ' + (st.voiceEnrolled ? 'gold' : '');
-  document.getElementById('pill-voice-txt').textContent = st.voiceEnrolled ? 'Voice OK' : 'Voice ' + st.voiceSamples + '/5';
-}
-function syncSettingsData() {
-  if (!bridge) return;
-  const st = JSON.parse(bridge.getStatusJson());
-  document.getElementById('sw-allow-media').checked = !!st.allowMediaToGemini;
-  document.getElementById('inp-owner-name').value = st.ownerName || 'Surya';
-  document.getElementById('rng-threshold').value = st.voiceThreshold || 0.78;
-  document.getElementById('val-threshold').textContent = Number(st.voiceThreshold || 0.78).toFixed(2);
-  document.getElementById('adb-p1').value = st.adbPhone1 || 'local';
-  document.getElementById('adb-p2').value = st.adbPhone2 || '';
-  document.getElementById('adb-p3').value = st.adbPhone3 || '';
-  document.getElementById('voice-count-badge').textContent = st.voiceSamples + '/5';
-  document.getElementById('enrol-progress').style.width = ((st.voiceSamples / 5) * 100) + '%';
-  document.getElementById('pattern-info').textContent = st.hasUnlockPattern ? 'Encrypted 9-dot pattern saved locally' : 'No pattern saved';
-
-  try {
-    const b = JSON.parse(st.unlockBounds || '{}');
-    if (b.topPct) { document.getElementById('bnd-top').value = Math.round(b.topPct * 100); document.getElementById('lbl-top').textContent = Math.round(b.topPct * 100); }
-    if (b.bottomPct) { document.getElementById('bnd-bot').value = Math.round(b.bottomPct * 100); document.getElementById('lbl-bot').textContent = Math.round(b.bottomPct * 100); }
-    if (b.leftPct) { document.getElementById('bnd-left').value = Math.round(b.leftPct * 100); document.getElementById('lbl-left').textContent = Math.round(b.leftPct * 100); }
-    if (b.rightPct) { document.getElementById('bnd-right').value = Math.round(b.rightPct * 100); document.getElementById('lbl-right').textContent = Math.round(b.rightPct * 100); }
-  } catch (e) {}
-
-  refreshAdbStatuses();
-  refreshDataSent();
-  refreshMemory();
-}
-function saveMediaSwitch() {
-  if (bridge) bridge.setAllowMediaToGemini(document.getElementById('sw-allow-media').checked);
-}
-function savePrivacyConfig() {
-  if (!bridge) return;
-  const k = document.getElementById('inp-api-key').value.trim();
-  if (k) { bridge.saveGeminiApiKey(k); document.getElementById('inp-api-key').value = ''; }
-  bridge.saveOwnerName(document.getElementById('inp-owner-name').value.trim() || 'Surya');
-  addChatBubble('ultron', 'Local privacy settings updated.');
-}
-function toggleListening(en) { if (bridge) bridge.toggleListening(en); }
-function saveThreshold() { if (bridge) bridge.saveVoiceThreshold(parseFloat(document.getElementById('rng-threshold').value)); }
-function startEnrolment() { if (bridge) bridge.startEnrolment(); }
-function cancelEnrolment() { if (bridge) bridge.cancelEnrolment(); }
-
-// ---- ADB Slots ----
-function saveAdbSlots() {
-  if (!bridge) return;
-  bridge.saveAdbSlots(
-    document.getElementById('adb-p1').value,
-    document.getElementById('adb-p2').value,
-    document.getElementById('adb-p3').value
-  );
-  refreshAdbStatuses();
-}
-function refreshAdbStatuses() {
-  if (!bridge) return;
-  const res = JSON.parse(bridge.checkAdbStatusesJson());
-  document.getElementById('light-p1').classList.toggle('on', !!res.phone1);
-  document.getElementById('light-p2').classList.toggle('on', !!res.phone2);
-  document.getElementById('light-p3').classList.toggle('on', !!res.phone3);
-}
-function requestShizuku() { if (bridge) bridge.requestShizukuPermission(); }
-function openA11ySettings() { if (bridge) bridge.openAccessibilitySettings(); }
-function openNotifSettings() { if (bridge) bridge.openNotificationListenerSettings(); }
-
-// ---- Data Sent & Memory ----
-function refreshDataSent() {
-  if (!bridge) return;
-  const list = JSON.parse(bridge.getDataSentJson());
-  const box = document.getElementById('data-sent-list');
-  box.innerHTML = '';
-  if (!list.length) {
-    box.innerHTML = '<div class="log-item" style="color:var(--muted);">No Gemini requests recorded yet.</div>';
-    return;
+  function closeDrawer() {
+    drawer.classList.remove("open");
+    drawerBackdrop.classList.remove("open");
   }
-  list.forEach(item => {
-    const el = document.createElement('div');
-    el.className = 'log-item';
-    el.innerHTML = '<div class="log-meta">' + escapeHtml(item.timeLabel) + ' · ' + escapeHtml(item.model) + ' · ' + escapeHtml(item.status) + '</div><div>' + escapeHtml(item.whatSent) + '</div>';
-    box.appendChild(el);
-  });
-}
-function clearDataSent() { if (bridge) { bridge.clearDataSentLog(); refreshDataSent(); } }
-function refreshMemory() {
-  if (!bridge) return;
-  const q = document.getElementById('mem-search').value || '';
-  const list = JSON.parse(bridge.getMemoriesJson(q));
-  const box = document.getElementById('memory-list');
-  box.innerHTML = '';
-  if (!list.length) {
-    box.innerHTML = '<div class="log-item" style="color:var(--muted);">No matching memories.</div>';
-    return;
+
+  function escapeHtml(s) {
+    return String(s || "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
   }
-  list.forEach(m => {
-    const el = document.createElement('div');
-    el.className = 'log-item';
-    el.innerHTML = '<div class="log-meta">' + escapeHtml(m.dateLabel) + ' · ' + escapeHtml(m.role) + '</div><div>' + escapeHtml(m.text) + '</div>';
-    box.appendChild(el);
-  });
-}
-function clearMemory() { if (bridge) { bridge.clearMemories(); refreshMemory(); } }
 
-// ---- Trace ----
-function refreshTrace() {
-  if (!bridge) return;
-  const box = document.getElementById('trace-box');
-  box.innerHTML = '';
-  const items = JSON.parse(bridge.getTraceJson());
-  items.forEach(appendTrace);
-}
-function appendTrace(t) {
-  const box = document.getElementById('trace-box');
-  const line = document.createElement('div');
-  line.className = 'trace-line ' + (t.level || 'INFO');
-  line.textContent = '[' + t.time + '] ' + t.tag + ': ' + t.message;
-  box.appendChild(line);
-  box.scrollTop = box.scrollHeight;
-}
-function clearTrace() { if (bridge) bridge.clearTrace(); document.getElementById('trace-box').innerHTML = ''; }
+  function fmtTime(ms) {
+    if (!ms) return "";
+    const d = new Date(ms);
+    return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  }
 
-// ---- 9-Dot Interactive Pattern Lock ----
-const padEl = document.getElementById('pattern-pad');
-const svgEl = document.getElementById('pattern-svg');
-const dotCoords = [];
-let drawnDots = [];
-let isDragging = false;
+  function showPage(name) {
+    closeDrawer();
+    document.querySelectorAll(".page").forEach(p => p.classList.remove("active"));
+    const target = document.getElementById("page-" + name);
+    if (target) target.classList.add("active");
 
-(function initPatternGrid() {
-  const positions = [44, 126, 208];
-  let id = 1;
-  for (let r = 0; r < 3; r++) {
-    for (let c = 0; c < 3; c++) {
-      const d = document.createElement('div');
-      d.className = 'p-dot';
-      d.style.left = positions[c] + 'px';
-      d.style.top = positions[r] + 'px';
-      d.dataset.id = String(id);
-      padEl.appendChild(d);
-      dotCoords.push({ id, x: positions[c], y: positions[r], el: d });
-      id++;
+    document.querySelectorAll(".nav-btn").forEach(b => {
+      b.classList.toggle("active", b.dataset.tab === name);
+    });
+
+    if (name === "chat" || name === "history") window.refreshChat();
+    if (name === "tasks") window.refreshTasks();
+    if (name === "notifications") refreshNotifications();
+    if (name === "trace") window.refreshTrace();
+    if (name === "datasent") refreshDataSent();
+    if (name === "profile") refreshProfile();
+    if (name === "settings") loadSettingsView();
+  }
+
+  function applyMode(mode) {
+    currentMode = (currentMode === mode) ? "NORMAL" : mode;
+    document.body.className = "mode-" + currentMode;
+    modeBadge.textContent = currentMode + " MODE";
+    document.querySelectorAll(".mode-tile").forEach(tile => {
+      tile.classList.toggle("active", tile.dataset.mode === currentMode);
+    });
+    if (hasBridge()) window.UltronBridge.setMode(currentMode);
+  }
+
+  function sendCommandText(text) {
+    const clean = (text || "").trim();
+    if (!clean) return;
+    cmdInput.value = "";
+    if (hasBridge()) {
+      window.UltronBridge.sendCommand(clean);
+      if (!clean.toLowerCase().includes("settings")) {
+        showPage("chat");
+      }
     }
   }
-  padEl.addEventListener('pointerdown', e => {
-    isDragging = true;
-    drawnDots = [];
-    drawPatternLines();
-    padEl.setPointerCapture(e.pointerId);
-    hitTestDot(e);
-  });
-  padEl.addEventListener('pointermove', e => { if (isDragging) hitTestDot(e); });
-  padEl.addEventListener('pointerup', () => {
-    isDragging = false;
-    drawPatternLines();
-    if (drawnDots.length > 0 && drawnDots.length < 4) {
-      document.getElementById('pattern-info').textContent = 'Connect at least 4 dots (' + drawnDots.length + ' selected).';
-    } else if (drawnDots.length >= 4) {
-      document.getElementById('pattern-info').textContent = 'Pattern ready (' + drawnDots.length + ' dots). Tap Save Pattern.';
-    }
-  });
-})();
 
-function hitTestDot(e) {
-  const rect = padEl.getBoundingClientRect();
-  const x = (e.clientX - rect.left) * (252 / rect.width);
-  const y = (e.clientY - rect.top) * (252 / rect.height);
-  for (const pt of dotCoords) {
-    const dist = Math.hypot(x - pt.x, y - pt.y);
-    if (dist < 28 && !drawnDots.includes(pt.id)) {
-      drawnDots.push(pt.id);
-      pt.el.classList.add('active');
-      drawPatternLines(x, y);
-      break;
+  // Top bar & Drawer
+  document.getElementById("btnMenu").addEventListener("click", openDrawer);
+  drawerBackdrop.addEventListener("click", closeDrawer);
+  document.getElementById("btnBell").addEventListener("click", () => showPage("notifications"));
+  document.getElementById("btnGear").addEventListener("click", () => {
+    if (hasBridge()) window.UltronBridge.requestSettingsAccess();
+  });
+  document.getElementById("drawerSettings").addEventListener("click", () => {
+    closeDrawer();
+    if (hasBridge()) window.UltronBridge.requestSettingsAccess();
+  });
+  document.getElementById("drawerCamera").addEventListener("click", () => {
+    closeDrawer();
+    if (hasBridge()) window.UltronBridge.openCamera("preview");
+  });
+  document.getElementById("drawerGallery").addEventListener("click", () => {
+    closeDrawer();
+    if (hasBridge()) window.UltronBridge.openGallery("browse");
+  });
+  document.querySelectorAll(".drawer-item[data-nav]").forEach(btn => {
+    btn.addEventListener("click", () => showPage(btn.dataset.nav));
+  });
+
+  // Bottom nav
+  document.querySelectorAll(".nav-btn").forEach(btn => {
+    btn.addEventListener("click", () => showPage(btn.dataset.tab));
+  });
+
+  // Orb tap toggles listening
+  document.getElementById("orbTap").addEventListener("click", () => {
+    if (hasBridge()) {
+      const state = window.UltronBridge.toggleListening();
+      micRing.classList.toggle("listening", state === "STARTING");
     }
-  }
-}
-function drawPatternLines(cursorX, cursorY) {
-  dotCoords.forEach(p => p.el.classList.toggle('active', drawnDots.includes(p.id)));
-  if (!drawnDots.length) { svgEl.innerHTML = ''; return; }
-  const pts = drawnDots.map(id => dotCoords[id - 1]);
-  let path = 'M ' + pts[0].x + ' ' + pts[0].y;
-  for (let i = 1; i < pts.length; i++) path += ' L ' + pts[i].x + ' ' + pts[i].y;
-  if (isDragging && typeof cursorX === 'number') path += ' L ' + cursorX + ' ' + cursorY;
-  svgEl.innerHTML = '<path d="' + path + '" stroke="#ff1f3d" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none" opacity="0.9"/>';
-}
-function resetDrawnPattern() {
-  drawnDots = [];
-  drawPatternLines();
-  document.getElementById('pattern-info').textContent = 'Drag across dots to record your pattern.';
-}
-function savePattern() {
-  if (drawnDots.length < 4) {
-    document.getElementById('pattern-info').textContent = 'Please connect at least 4 dots before saving.';
-    return;
-  }
-  if (bridge && bridge.saveUnlockPattern(drawnDots.join(','))) {
-    drawnDots = [];
-    drawPatternLines();
-    document.getElementById('pattern-info').textContent = 'Encrypted 9-dot pattern saved locally.';
-  }
-}
-function clearSavedPattern() {
-  if (bridge) bridge.clearUnlockPattern();
-  drawnDots = [];
-  drawPatternLines();
-  document.getElementById('pattern-info').textContent = 'Saved pattern cleared.';
-}
-function saveBounds() {
-  if (!bridge) return;
-  const payload = {
-    topPct: parseInt(document.getElementById('bnd-top').value, 10) / 100,
-    bottomPct: parseInt(document.getElementById('bnd-bot').value, 10) / 100,
-    leftPct: parseInt(document.getElementById('bnd-left').value, 10) / 100,
-    rightPct: parseInt(document.getElementById('bnd-right').value, 10) / 100,
-    swipeStartYPct: 0.82,
-    swipeEndYPct: 0.25
+  });
+
+  // Mode tiles
+  document.querySelectorAll(".mode-tile").forEach(tile => {
+    tile.addEventListener("click", () => applyMode(tile.dataset.mode));
+  });
+
+  // Quick actions
+  document.getElementById("qaTime").addEventListener("click", () => sendCommandText("what time is it"));
+  document.getElementById("qaBattery").addEventListener("click", () => sendCommandText("battery level"));
+  document.getElementById("qaSummary").addEventListener("click", () => sendCommandText("summary of the day"));
+  document.getElementById("qaObjects").addEventListener("click", () => {
+    if (hasBridge()) window.UltronBridge.openCamera("objects");
+  });
+  document.getElementById("qaPage").addEventListener("click", () => {
+    if (hasBridge()) window.UltronBridge.openCamera("page_ocr");
+  });
+  document.getElementById("qaGallery").addEventListener("click", () => {
+    if (hasBridge()) window.UltronBridge.openGallery("best_photo");
+  });
+
+  // Confirm bar
+  document.getElementById("btnConfirmYes").addEventListener("click", () => {
+    if (hasBridge()) window.UltronBridge.confirmPending(true);
+    confirmBar.classList.remove("show");
+  });
+  document.getElementById("btnConfirmNo").addEventListener("click", () => {
+    if (hasBridge()) window.UltronBridge.confirmPending(false);
+    confirmBar.classList.remove("show");
+  });
+
+  // Composer
+  document.getElementById("btnSend").addEventListener("click", () => sendCommandText(cmdInput.value));
+  cmdInput.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") sendCommandText(cmdInput.value);
+  });
+  chkAutoScroll.addEventListener("change", () => {
+    autoScroll = chkAutoScroll.checked;
+    chkAutoScrollSettings.checked = autoScroll;
+    if (hasBridge()) window.UltronBridge.saveAutoScroll(autoScroll);
+  });
+  chkAutoScrollSettings.addEventListener("change", () => {
+    autoScroll = chkAutoScrollSettings.checked;
+    chkAutoScroll.checked = autoScroll;
+    if (hasBridge()) window.UltronBridge.saveAutoScroll(autoScroll);
+  });
+
+  const btnMuteToggle = document.getElementById("btnMuteToggle");
+  btnMuteToggle.addEventListener("click", () => {
+    if (!hasBridge()) return;
+    const next = !window.UltronBridge.isMuted();
+    window.UltronBridge.setMuted(next);
+    btnMuteToggle.textContent = next ? "Unmute" : "Mute";
+  });
+  document.getElementById("btnStopSpeak").addEventListener("click", () => {
+    if (hasBridge()) window.UltronBridge.stopSpeaking();
+  });
+
+  // Page buttons
+  document.getElementById("btnRefreshTasks").addEventListener("click", () => window.refreshTasks());
+  document.getElementById("btnRefreshNotifs").addEventListener("click", refreshNotifications);
+  document.getElementById("btnRefreshTrace").addEventListener("click", () => window.refreshTrace());
+  document.getElementById("btnClearDataSent").addEventListener("click", () => {
+    if (hasBridge()) window.UltronBridge.clearDataSentLogs();
+    refreshDataSent();
+  });
+  document.getElementById("btnProfileSettings").addEventListener("click", () => {
+    if (hasBridge()) window.UltronBridge.requestSettingsAccess();
+  });
+  document.getElementById("btnProfileTrace").addEventListener("click", () => showPage("trace"));
+  document.getElementById("btnProfileDataSent").addEventListener("click", () => showPage("datasent"));
+  document.getElementById("btnUnlockSettings").addEventListener("click", () => {
+    if (hasBridge()) window.UltronBridge.requestSettingsAccess();
+  });
+
+  // Data renderers
+  window.refreshChat = function() {
+    if (!hasBridge()) return;
+    const list = JSON.parse(window.UltronBridge.getChatMessages() || "[]");
+    const chatList = document.getElementById("chatList");
+    const histList = document.getElementById("historyList");
+    if (!list.length) {
+      chatList.innerHTML = '<div class="card note">Hello Surya! Say "Ultron" or type a command below.</div>';
+      histList.textContent = "No conversations yet.";
+      return;
+    }
+    chatList.innerHTML = list.map(m => {
+      let extra = "";
+      if (m.links && m.links.length) {
+        extra += m.links.map(l =>
+          `<div class="link-card" data-url="${escapeHtml(l.url)}">${escapeHtml(l.title)}<small>${escapeHtml(l.snippet || l.url)}</small></div>`
+        ).join("");
+      }
+      if (m.photoPath) {
+        extra += `<div class="note" style="margin-top:6px;">[Photo captured locally: ${escapeHtml(m.photoPath.split('/').pop())}]</div>`;
+      }
+      return `<div class="msg ${escapeHtml(m.role)}">${escapeHtml(m.text)}${extra}<div class="msg-meta">${fmtTime(m.timestamp)} • ${escapeHtml(m.mode || "NORMAL")}</div></div>`;
+    }).join("");
+    chatList.querySelectorAll(".link-card").forEach(el => {
+      el.addEventListener("click", () => {
+        if (hasBridge()) window.UltronBridge.openExternalUrl(el.dataset.url);
+      });
+    });
+
+    histList.innerHTML = list.slice().reverse().map(m =>
+      `<div style="padding:6px 0;border-bottom:1px solid rgba(255,255,255,0.06);"><strong>${escapeHtml(m.role)}</strong> (${fmtTime(m.timestamp)}): ${escapeHtml(m.text)}</div>`
+    ).join("");
+
+    if (autoScroll && document.getElementById("page-chat").classList.contains("active")) {
+      contentArea.scrollTop = contentArea.scrollHeight;
+    }
   };
-  bridge.saveUnlockBoundsJson(JSON.stringify(payload));
-  document.getElementById('pattern-info').textContent = 'Grid bounds saved.';
-}
 
-// ---- Photo Editor (Crop, Rotate, Brightness, Contrast, Save, Share) ----
-let editorImg = null;
-let edRotation = 0;
-let edCrop = 'full';
-
-function openCamera(forQ) { if (bridge) bridge.openCamera(!!forQ); }
-function loadLatestPhoto() {
-  if (!bridge) return;
-  const raw = JSON.parse(bridge.getLatestPhotoJson());
-  if (!raw || !raw.base64) {
-    document.getElementById('editor-status').textContent = 'No captured photo yet.';
-    return;
-  }
-  const img = new Image();
-  img.onload = () => {
-    editorImg = img;
-    edRotation = 0;
-    edCrop = 'full';
-    renderEditor();
-    document.getElementById('editor-status').textContent = 'Loaded latest local photo.';
+  window.refreshTasks = function() {
+    if (!hasBridge()) return;
+    const tasks = JSON.parse(window.UltronBridge.getTasks() || "[]");
+    const box = document.getElementById("tasksList");
+    if (!tasks.length) { box.textContent = "No tasks recorded yet."; return; }
+    box.innerHTML = tasks.map(t =>
+      `<div class="row" style="padding:8px 0;border-bottom:1px solid rgba(255,255,255,0.07);align-items:flex-start;">
+        <div style="flex:1;">
+          <div><strong>[${escapeHtml(t.category)}]</strong> ${escapeHtml(t.command)}</div>
+          <div class="note">${fmtTime(t.createdAt)} ${t.resultSummary ? "• " + escapeHtml(t.resultSummary) : ""}</div>
+        </div>
+        <div style="text-align:right;">
+          <span class="pill-status pill-${escapeHtml(t.status)}">${escapeHtml(t.status)}</span>
+          ${t.status === "RUNNING" ? `<br><button class="mini-btn danger cancel-task" data-id="${escapeHtml(t.taskId)}" style="margin-top:4px;">Cancel</button>` : ""}
+        </div>
+      </div>`
+    ).join("");
+    box.querySelectorAll(".cancel-task").forEach(btn => {
+      btn.addEventListener("click", () => {
+        window.UltronBridge.cancelTask(btn.dataset.id);
+        window.refreshTasks();
+      });
+    });
   };
-  img.src = 'data:image/jpeg;base64,' + raw.base64;
-}
-function rotatePhoto() { edRotation = (edRotation + 90) % 360; renderEditor(); }
-function setCropMode(m) { edCrop = m; renderEditor(); }
-function resetEditor() {
-  edRotation = 0; edCrop = 'full';
-  document.getElementById('ed-bright').value = 100;
-  document.getElementById('ed-contrast').value = 100;
-  renderEditor();
-}
-function renderEditor() {
-  const b = document.getElementById('ed-bright').value;
-  const c = document.getElementById('ed-contrast').value;
-  document.getElementById('val-bright').textContent = b;
-  document.getElementById('val-contrast').textContent = c;
-  const canvas = document.getElementById('editor-canvas');
-  const ctx = canvas.getContext('2d');
-  if (!editorImg) {
-    ctx.fillStyle = '#07070a'; ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.fillStyle = '#9e9682'; ctx.font = '13px sans-serif'; ctx.textAlign = 'center';
-    ctx.fillText('Capture or load a photo to edit', canvas.width / 2, canvas.height / 2);
-    return;
-  }
-  let sx = 0, sy = 0, sw = editorImg.width, sh = editorImg.height;
-  if (edCrop === 'square') {
-    const s = Math.min(sw, sh); sx = (sw - s) / 2; sy = (sh - s) / 2; sw = s; sh = s;
-  } else if (edCrop === '4x3') {
-    const target = 4 / 3;
-    if (sw / sh > target) { const nw = sh * target; sx = (sw - nw) / 2; sw = nw; }
-    else { const nh = sw / target; sy = (sh - nh) / 2; sh = nh; }
-  }
-  const rotated = edRotation === 90 || edRotation === 270;
-  const outW = rotated ? sh : sw;
-  const outH = rotated ? sw : sh;
-  const scale = Math.min(1, 960 / Math.max(outW, outH));
-  canvas.width = Math.round(outW * scale);
-  canvas.height = Math.round(outH * scale);
-  ctx.save();
-  ctx.filter = 'brightness(' + b + '%) contrast(' + c + '%)';
-  ctx.translate(canvas.width / 2, canvas.height / 2);
-  ctx.rotate(edRotation * Math.PI / 180);
-  const drawW = Math.round(sw * scale);
-  const drawH = Math.round(sh * scale);
-  ctx.drawImage(editorImg, sx, sy, sw, sh, -drawW / 2, -drawH / 2, drawW, drawH);
-  ctx.restore();
-}
-function saveEditedPhoto() {
-  if (!editorImg || !bridge) return;
-  const dataUrl = document.getElementById('editor-canvas').toDataURL('image/jpeg', 0.9);
-  const ok = bridge.saveEditedPhotoBase64(dataUrl);
-  document.getElementById('editor-status').textContent = ok ? 'Saved edited photo locally.' : 'Save failed.';
-}
-function sharePhotoEditor() {
-  if (bridge) {
-    const ok = bridge.shareLatestPhotoToEditor();
-    document.getElementById('editor-status').textContent = ok ? 'Opened photo editor app.' : 'No photo editor app found.';
-  }
-}
 
-function escapeHtml(s) {
-  return String(s).replace(/[&<>"']/g, ch => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[ch]));
-}
+  function refreshNotifications() {
+    if (!hasBridge()) return;
+    const items = JSON.parse(window.UltronBridge.getNotifications() || "[]");
+    const unread = window.UltronBridge.getUnreadCount();
+    notifBadge.textContent = String(unread);
+    notifBadge.classList.toggle("show", unread > 0);
+    const box = document.getElementById("notifList");
+    if (!items.length) { box.innerHTML = '<div class="note">No notifications captured yet.</div>'; return; }
+    box.innerHTML = items.map(n =>
+      `<div style="padding:8px 0;border-bottom:1px solid rgba(255,255,255,0.07);">
+        <div class="row" style="margin-bottom:2px;">
+          <strong>${escapeHtml(n.appLabel)} • ${escapeHtml(n.sender)}</strong>
+          <span class="note">${fmtTime(n.timestamp)} ${n.unread ? "• UNREAD" : ""}</span>
+        </div>
+        <div class="note" style="color:#ddd;margin-bottom:6px;">${escapeHtml(n.preview)}</div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button class="mini-btn read-notif" data-id="${n.id}" data-app="${escapeHtml(n.appLabel)}" data-sender="${escapeHtml(n.sender)}" data-prev="${escapeHtml(n.preview)}">Read Aloud</button>
+          ${n.canReply ? `<button class="mini-btn gold reply-notif" data-key="${escapeHtml(n.notifKey)}" data-sender="${escapeHtml(n.sender)}">Draft Reply</button>` : ""}
+        </div>
+      </div>`
+    ).join("");
+    box.querySelectorAll(".read-notif").forEach(btn => {
+      btn.addEventListener("click", () => {
+        window.UltronBridge.markNotificationRead(Number(btn.dataset.id));
+        window.UltronBridge.readNotificationAloud(btn.dataset.sender, btn.dataset.app, btn.dataset.prev);
+        refreshNotifications();
+      });
+    });
+    box.querySelectorAll(".reply-notif").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const text = window.prompt("Reply text for " + btn.dataset.sender + " (Ultron will ask for yes before sending):");
+        if (text && text.trim()) {
+          window.UltronBridge.stageNotificationReply(btn.dataset.key, btn.dataset.sender, text.trim());
+        }
+      });
+    });
+  }
 
-// ---- Native Event Receiver ----
-window.UltronUI = {
-  onNativeEvent(event, payload) {
-    if (event === 'state') {
-      const orb = document.getElementById('orb-ring');
-      orb.className = 'orb-ring ' + (payload.state || '');
-      document.getElementById('orb-state').textContent = payload.detail || payload.state || 'Ready';
-      if (bridge) updateHeaderPills(JSON.parse(bridge.getStatusJson()));
-    } else if (event === 'chat') {
-      addChatBubble(payload.role, payload.text, payload.photoBase64);
-    } else if (event === 'confirmation') {
-      document.getElementById('confirm-text').textContent = payload.prompt;
-      document.getElementById('confirm-banner').classList.add('visible');
-    } else if (event === 'enrol') {
-      document.getElementById('voice-count-badge').textContent = payload.done + '/' + payload.total;
-      document.getElementById('enrol-progress').style.width = ((payload.done / payload.total) * 100) + '%';
-      document.getElementById('enrol-status').textContent = payload.status;
-      if (bridge) updateHeaderPills(JSON.parse(bridge.getStatusJson()));
-    } else if (event === 'settings_lock') {
-      applySettingsLock(!!payload.unlocked);
-    } else if (event === 'data_sent_changed') {
-      refreshDataSent();
-    } else if (event === 'memory_changed') {
-      refreshMemory();
+  function refreshDataSent() {
+    if (!hasBridge()) return;
+    const rows = JSON.parse(window.UltronBridge.getDataSentLogs() || "[]");
+    const box = document.getElementById("dataSentList");
+    if (!rows.length) { box.innerHTML = '<div class="note">No external Gemini requests logged yet.</div>'; return; }
+    box.innerHTML = rows.map(r =>
+      `<div style="padding:6px 0;border-bottom:1px solid rgba(255,255,255,0.06);font-size:12px;">
+        <strong>${fmtTime(r.timestamp)}</strong> • ${escapeHtml(r.model)} • ${escapeHtml(r.status)}
+        <div class="note">${escapeHtml(r.summary)}</div>
+      </div>`
+    ).join("");
+  }
+
+  window.refreshTrace = function() {
+    if (!hasBridge()) return;
+    const rows = JSON.parse(window.UltronBridge.getTraceLogs() || "[]");
+    const box = document.getElementById("traceList");
+    if (!rows.length) { box.innerHTML = '<div class="note">No trace logs yet.</div>'; return; }
+    box.innerHTML = rows.map(r =>
+      `<div style="padding:6px 0;border-bottom:1px solid rgba(255,255,255,0.06);font-size:11.5px;">
+        <span style="color:var(--gold);font-weight:700;">[${escapeHtml(r.category)}]</span> ${fmtTime(r.timestamp)} — ${escapeHtml(r.detail)}
+        ${r.model ? ` • model: <strong>${escapeHtml(r.model)}</strong>` : ""}
+        ${r.httpStatus ? ` • HTTP ${r.httpStatus}` : ""}
+        ${r.durationMs >= 0 ? ` • ${r.durationMs}ms` : ""}
+        ${r.retryCount > 0 ? ` • retries: ${r.retryCount}` : ""}
+        ${r.errorText ? `<div class="note" style="color:#ff8a90;">${escapeHtml(r.errorText)}</div>` : ""}
+      </div>`
+    ).join("");
+  };
+
+  function refreshProfile() {
+    if (!hasBridge()) return;
+    const p = JSON.parse(window.UltronBridge.getProfileSummary() || "{}");
+    document.getElementById("profileDetails").innerHTML =
+      `Owner: <strong>${escapeHtml(p.owner || "Surya")}</strong><br>` +
+      `Voice enrolled: <strong>${p.voiceEnrolled ? "Yes (approximate)" : "Not enrolled"}</strong><br>` +
+      `Active voice: ${escapeHtml(p.activeVoice || "default")}<br>` +
+      `Listening service: ${p.listeningRunning ? "Running" : "Stopped"}<br>` +
+      `Memories: ${p.memoryCount || 0} • Tasks: ${p.taskCount || 0} • Reminders: ${p.activeReminders || 0} • Unread notifs: ${p.unreadNotifications || 0}`;
+  }
+
+  function refreshMemoryList(query) {
+    if (!hasBridge()) return;
+    const rows = JSON.parse(window.UltronBridge.getMemories(query || "") || "[]");
+    const box = document.getElementById("memoryList");
+    if (!rows.length) { box.innerHTML = '<div class="note">No memories found.</div>'; return; }
+    box.innerHTML = rows.map(m =>
+      `<div class="row" style="border-bottom:1px solid rgba(255,255,255,0.06);padding:5px 0;">
+        <div style="flex:1;font-size:12px;">${escapeHtml(m.content)}</div>
+        <button class="mini-btn danger del-mem" data-id="${m.id}">Delete</button>
+      </div>`
+    ).join("");
+    box.querySelectorAll(".del-mem").forEach(btn => {
+      btn.addEventListener("click", () => {
+        window.UltronBridge.deleteMemory(Number(btn.dataset.id));
+        refreshMemoryList(document.getElementById("inpMemSearch").value);
+      });
+    });
+  }
+
+  function loadSettingsView() {
+    if (!hasBridge()) return;
+    const s = JSON.parse(window.UltronBridge.getSettingsSnapshot() || '{"locked":true}');
+    const lockedBox = document.getElementById("settingsLockedBox");
+    const content = document.getElementById("settingsContent");
+    if (s.locked) {
+      lockedBox.style.display = "block";
+      content.style.display = "none";
+      return;
     }
-  },
-  onTrace(entry) {
-    appendTrace(entry);
-  }
-};
+    lockedBox.style.display = "none";
+    content.style.display = "block";
 
-// Initial boot sync
-(function boot() {
-  renderEditor();
-  if (bridge) {
-    const st = JSON.parse(bridge.getStatusJson());
-    updateHeaderPills(st);
-    document.getElementById('orb-state').textContent = st.listening
-      ? (st.voiceEnrolled ? 'Owner Guard Active' : 'Enrol Voice in Settings')
-      : 'Listening Paused';
+    document.getElementById("inpGeminiKey").value = s.geminiApiKey || "";
+    document.getElementById("inpVoicePhrase").value = s.voicePhrase || "Hey Ultron, it is Surya";
+    document.getElementById("voiceEnrollStatus").textContent = s.voiceEnrolled
+      ? `Enrolled (${s.voiceSamples} samples, threshold ${Number(s.voiceThreshold).toFixed(2)}). Approximate matching.`
+      : "Not enrolled yet — record 5 samples.";
+    document.getElementById("bgListenStatus").textContent = "Background listening: " + (s.bgListeningStatus || "Unknown");
+    chkAutoScroll.checked = !!s.autoScroll;
+    chkAutoScrollSettings.checked = !!s.autoScroll;
+    autoScroll = !!s.autoScroll;
+
+    const sel = document.getElementById("selVoice");
+    sel.innerHTML = '<option value="">Auto (calm English male)</option>' +
+      (s.availableVoices || []).map(v => `<option value="${escapeHtml(v)}" ${v === s.speechVoice ? "selected" : ""}>${escapeHtml(v)}</option>`).join("");
+    document.getElementById("inpLang").value = s.speechLang || "en-IN";
+    document.getElementById("inpRate").value = s.speechRate || 0.96;
+    document.getElementById("inpPitch").value = s.speechPitch || 0.86;
+
+    document.getElementById("shizukuStatusLine").textContent = "Shizuku: " + (s.shizukuStatus || "Unknown");
+    document.getElementById("termuxStatusLine").textContent = "Termux fallback: " + (s.termuxStatus || "Unknown");
+
+    document.getElementById("inpP1Adb").value = s.phone1Adb || "";
+    document.getElementById("inpP2Adb").value = s.phone2Adb || "";
+    document.getElementById("inpP2Endpoint").value = s.phone2Endpoint || "";
+    document.getElementById("inpP2Token").value = s.phone2Token || "";
+    document.getElementById("inpP3Adb").value = s.phone3Adb || "";
+    document.getElementById("inpP3Endpoint").value = s.phone3Endpoint || "";
+    document.getElementById("inpP3Token").value = s.phone3Token || "";
+
+    document.getElementById("inpOAuthClient").value = s.oauthClientId || "";
+    document.getElementById("inpOAuthEmail").value = s.oauthEmail || "";
+    refreshMemoryList("");
+  }
+
+  // Settings action bindings
+  document.getElementById("btnToggleKey").addEventListener("click", () => {
+    const inp = document.getElementById("inpGeminiKey");
+    const btn = document.getElementById("btnToggleKey");
+    if (inp.type === "password") { inp.type = "text"; btn.textContent = "Hide"; }
+    else { inp.type = "password"; btn.textContent = "Show"; }
+  });
+  document.getElementById("btnSaveKey").addEventListener("click", () => {
+    if (!hasBridge()) return;
+    window.UltronBridge.saveGeminiApiKey(document.getElementById("inpGeminiKey").value);
+    document.getElementById("keySaveMsg").textContent = "Saved securely.";
+  });
+  document.getElementById("btnCaptureSample").addEventListener("click", () => {
+    if (!hasBridge()) return;
+    document.getElementById("voiceEnrollStatus").textContent = "Recording 2.2s sample... Speak now.";
+    setTimeout(() => {
+      const res = JSON.parse(window.UltronBridge.captureVoiceEnrollmentSample(document.getElementById("inpVoicePhrase").value) || "{}");
+      document.getElementById("voiceEnrollStatus").textContent = res.message || "Done.";
+    }, 60);
+  });
+  document.getElementById("btnResetVoice").addEventListener("click", () => {
+    if (hasBridge()) window.UltronBridge.resetVoiceEnrollment();
+    document.getElementById("voiceEnrollStatus").textContent = "Profile reset. Record 5 new samples.";
+  });
+  document.getElementById("btnSaveSpeech").addEventListener("click", () => {
+    if (!hasBridge()) return;
+    window.UltronBridge.saveSpeechSettings(
+      parseFloat(document.getElementById("inpRate").value) || 0.96,
+      parseFloat(document.getElementById("inpPitch").value) || 0.86,
+      document.getElementById("selVoice").value,
+      document.getElementById("inpLang").value
+    );
+  });
+  document.getElementById("btnTestSpeak").addEventListener("click", () => {
+    if (hasBridge()) window.UltronBridge.testSpeak();
+  });
+  document.getElementById("btnReqShizuku").addEventListener("click", () => {
+    if (hasBridge()) window.UltronBridge.requestShizukuPermission();
+  });
+  document.getElementById("btnOpenAcc").addEventListener("click", () => {
+    if (hasBridge()) window.UltronBridge.openAccessibilitySettings();
+  });
+  document.getElementById("btnOpenNotifAccess").addEventListener("click", () => {
+    if (hasBridge()) window.UltronBridge.openNotificationListenerSettings();
+  });
+
+  function testSlot(slot, dotId) {
+    if (!hasBridge()) return;
+    const res = JSON.parse(window.UltronBridge.testPhoneSlot(slot) || "{}");
+    const dot = document.getElementById(dotId);
+    dot.classList.toggle("on", !!res.online);
+    dot.classList.toggle("off", !res.online);
+    document.getElementById("phoneTestMsg").textContent = `Phone ${slot}: ${res.message || "Tested"}`;
+  }
+  document.getElementById("btnTestP1").addEventListener("click", () => {
+    window.UltronBridge.savePhoneConfig(1, document.getElementById("inpP1Adb").value, "", "");
+    testSlot(1, "dotP1");
+  });
+  document.getElementById("btnSaveP2").addEventListener("click", () => {
+    window.UltronBridge.savePhoneConfig(2, document.getElementById("inpP2Adb").value, document.getElementById("inpP2Endpoint").value, document.getElementById("inpP2Token").value);
+    document.getElementById("phoneTestMsg").textContent = "Phone 2 config saved.";
+  });
+  document.getElementById("btnTestP2").addEventListener("click", () => testSlot(2, "dotP2"));
+  document.getElementById("btnSaveP3").addEventListener("click", () => {
+    window.UltronBridge.savePhoneConfig(3, document.getElementById("inpP3Adb").value, document.getElementById("inpP3Endpoint").value, document.getElementById("inpP3Token").value);
+    document.getElementById("phoneTestMsg").textContent = "Phone 3 config saved.";
+  });
+  document.getElementById("btnTestP3").addEventListener("click", () => testSlot(3, "dotP3"));
+
+  document.getElementById("btnSaveOAuth").addEventListener("click", () => {
+    if (!hasBridge()) return;
+    window.UltronBridge.saveEmailOAuth(
+      document.getElementById("inpOAuthClient").value,
+      document.getElementById("inpOAuthEmail").value,
+      document.getElementById("inpOAuthToken").value
+    );
+    document.getElementById("inpOAuthToken").value = "";
+  });
+
+  document.getElementById("btnSearchMem").addEventListener("click", () => {
+    refreshMemoryList(document.getElementById("inpMemSearch").value);
+  });
+  document.getElementById("btnClearMem").addEventListener("click", () => {
+    if (hasBridge() && window.confirm("Clear all saved Ultron memories?")) {
+      window.UltronBridge.clearMemories();
+      refreshMemoryList("");
+    }
+  });
+
+  document.getElementById("btnEmergencyWipe").addEventListener("click", () => {
+    if (!hasBridge()) return;
+    if (window.confirm("EMERGENCY WIPE: Stop listening and delete ALL Ultron data? Your device gallery will NOT be touched.")) {
+      window.UltronBridge.emergencyWipe();
+    }
+  });
+
+  // Android native callbacks
+  window.onSettingsUnlocked = function() {
+    showPage("settings");
+  };
+  window.onSettingsLocked = function() {
+    loadSettingsView();
+    showPage("home");
+  };
+  window.onSettingsAuthFailed = function(msg) {
+    listenerStatus.textContent = msg || "Fingerprint required.";
+  };
+  window.onUltronListenerState = function(status) {
+    listenerStatus.textContent = status;
+    micRing.classList.toggle("listening", status.toLowerCase().includes("listening"));
+  };
+  window.onPendingConfirmation = function(prompt) {
+    if (prompt) {
+      confirmText.textContent = prompt;
+      confirmBar.classList.add("show");
+    } else {
+      confirmBar.classList.remove("show");
+    }
+  };
+  window.onUltronDataChanged = function(section) {
+    if (section === "notifications" || section === "all") refreshNotifications();
+    if (section === "memory" || section === "all") refreshMemoryList("");
+    if (section === "datasent" || section === "all") refreshDataSent();
+    if (section === "settings" || section === "all") loadSettingsView();
+  };
+
+  // Initial hydrate
+  if (hasBridge()) {
+    refreshNotifications();
+    window.refreshChat();
   }
 })();
 </script>

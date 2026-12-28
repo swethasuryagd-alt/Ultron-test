@@ -1,12 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Ultron</string>
-    <string name="accessibility_service_label">Ultron Screen &amp; Control</string>
-    <string name="accessibility_service_desc">Reads visible screen text only when you ask, presses home to close apps, and presses play in your music app. Text never leaves your phone without your permission.</string>
-    <string name="notification_listener_label">Ultron Messages</string>
-    <string name="notification_channel_listening">Ultron Listening</string>
-    <string name="notification_channel_desc">Keeps owner-only voice listening active in the background.</string>
-    <string name="notification_listening_title">Ultron is listening</string>
-    <string name="notification_listening_text">Owner voice verification active. Say "Ultron, stop listening" to pause.</string>
-    <string name="action_stop_listening">Stop</string>
+    <string name="accessibility_service_label">Ultron Screen &amp; Control Helper</string>
+    <string name="accessibility_service_description">Allows Ultron to press Home, play media, and read visible screen text only when you ask. Never unlocks the phone.</string>
+    <string name="notification_listener_label">Ultron Notification Reader</string>
+    <string name="voice_channel_name">Ultron Voice Listener</string>
+    <string name="reminder_channel_name">Ultron Reminders</string>
 </resources>

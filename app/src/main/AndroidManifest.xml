@@ -2,82 +2,88 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- Network only for owner-initiated Gemini API calls (no analytics, no ads) -->
-    <uses-permission android:name="android.permission.INTERNET" />
-    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
-
-    <!-- Microphone & foreground listening service (rule 33) -->
+    <!-- Audio / Voice -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+
+    <!-- Foreground listening service -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
-    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
-    <!-- CameraX preview and photo capture (rules 28-29) -->
-    <uses-permission android:name="android.permission.CAMERA" />
-    <uses-feature android:name="android.hardware.camera.any" android:required="false" />
-    <uses-feature android:name="android.hardware.microphone" android:required="false" />
+    <!-- Network (used ONLY for owner-requested Gemini calls, Google search, and paired companion phones) -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
-    <!-- Calls & speaker control (rule 21) -->
-    <uses-permission android:name="android.permission.ANSWER_PHONE_CALLS" />
-    <uses-permission android:name="android.permission.READ_PHONE_STATE" />
-    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
-
-    <!-- Local contacts lookup & SMS fallback after confirmation (rule 23) -->
-    <uses-permission android:name="android.permission.READ_CONTACTS" />
-    <uses-permission android:name="android.permission.SEND_SMS" />
-
-    <!-- Settings fingerprint lock -->
+    <!-- Biometric Strong for Settings gate -->
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
-    <uses-permission android:name="android.permission.USE_FINGERPRINT" />
 
-    <!-- Launch apps by name (rule 25) -->
-    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES"
-        tools:ignore="QueryAllPackagesPermission" />
-
-    <!-- Termux RUN_COMMAND fallback when Shizuku is not running (rule 16) -->
-    <uses-permission android:name="com.termux.permission.RUN_COMMAND" />
-
-    <!-- Write brightness fallback (optional) -->
-    <uses-permission android:name="android.permission.WRITE_SETTINGS"
+    <!-- Brightness control (requires user grant in system settings) -->
+    <uses-permission
+        android:name="android.permission.WRITE_SETTINGS"
         tools:ignore="ProtectedPermissions" />
 
+    <!-- Camera & Gallery -->
+    <uses-feature
+        android:name="android.hardware.camera.any"
+        android:required="false" />
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission
+        android:name="android.permission.READ_EXTERNAL_STORAGE"
+        android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+
+    <!-- Contacts, Phone Calls, SMS (always ask owner "yes" first) -->
+    <uses-permission android:name="android.permission.READ_CONTACTS" />
+    <uses-permission android:name="android.permission.CALL_PHONE" />
+    <uses-permission android:name="android.permission.ANSWER_PHONE_CALLS" />
+    <uses-permission android:name="android.permission.READ_PHONE_STATE" />
+    <uses-permission android:name="android.permission.SEND_SMS" />
+
+    <!-- Alarms / Reminders -->
+    <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+
+    <!-- Termux RUN_COMMAND fallback (used ONLY when Shizuku is not running) -->
+    <uses-permission android:name="com.termux.permission.RUN_COMMAND" />
+
+    <!-- Package visibility for opening apps, music, maps, Termux, and Shizuku -->
     <queries>
-        <package android:name="moe.shizuku.privileged.api" />
-        <package android:name="com.termux" />
-        <package android:name="com.whatsapp" />
-        <package android:name="com.instagram.android" />
         <intent>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
         </intent>
         <intent>
-            <action android:name="android.intent.action.EDIT" />
-            <data android:mimeType="image/*" />
+            <action android:name="android.intent.action.TTS_SERVICE" />
         </intent>
+        <package android:name="com.instagram.android" />
+        <package android:name="com.whatsapp" />
+        <package android:name="com.google.android.gm" />
+        <package android:name="com.google.android.apps.maps" />
+        <package android:name="com.termux" />
+        <package android:name="moe.shizuku.privileged.api" />
+        <package android:name="com.ultron.companion" />
     </queries>
 
     <application
         android:name=".UltronApp"
         android:allowBackup="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
-        android:fullBackupContent="@xml/backup_rules"
-        android:icon="@mipmap/ic_launcher"
-        android:roundIcon="@mipmap/ic_launcher_round"
+        android:fullBackupContent="false"
+        android:icon="@drawable/ic_ultron_logo"
         android:label="@string/app_name"
         android:networkSecurityConfig="@xml/network_security_config"
+        android:roundIcon="@drawable/ic_ultron_logo"
         android:supportsRtl="true"
-        android:theme="@style/theme_ultron"
-        tools:targetApi="34">
+        android:theme="@style/theme_ultron">
 
         <activity
             android:name=".MainActivity"
+            android:configChanges="orientation|screenSize|keyboardHidden"
             android:exported="true"
             android:launchMode="singleTop"
-            android:windowSoftInputMode="adjustResize"
-            android:configChanges="orientation|screenSize|keyboardHidden">
+            android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -85,22 +91,30 @@
         </activity>
 
         <activity
-            android:name=".camera.CameraActivity"
+            android:name=".vision.CameraActivity"
             android:exported="false"
             android:screenOrientation="portrait"
             android:theme="@style/theme_ultron" />
 
-        <!-- Background microphone foreground service (rule 33) -->
+        <activity
+            android:name=".vision.GalleryActivity"
+            android:exported="false"
+            android:theme="@style/theme_ultron" />
+
+        <activity
+            android:name=".vision.PhotoEditorActivity"
+            android:exported="false"
+            android:theme="@style/theme_ultron" />
+
+        <!-- Continuous wake-word & owner-verified listening service -->
         <service
-            android:name=".service.UltronListeningService"
-            android:enabled="true"
+            android:name=".voice.VoiceListeningService"
             android:exported="false"
             android:foregroundServiceType="microphone" />
 
-        <!-- Accessibility service for Home, Screen Reading, Play button (rules 24, 25, 27) -->
+        <!-- Accessibility service for Home, Play Media, and Screen Reading -->
         <service
-            android:name=".service.UltronAccessibilityService"
-            android:enabled="true"
+            android:name=".system.UltronAccessibilityService"
             android:exported="false"
             android:label="@string/accessibility_service_label"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
@@ -112,10 +126,9 @@
                 android:resource="@xml/accessibility_service_config" />
         </service>
 
-        <!-- Notification listener for WhatsApp & Instagram (rule 22) -->
+        <!-- Notification listener for WhatsApp, Instagram, SMS, Gmail metadata -->
         <service
-            android:name=".service.UltronNotificationListener"
-            android:enabled="true"
+            android:name=".system.UltronNotificationListener"
             android:exported="false"
             android:label="@string/notification_listener_label"
             android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
@@ -124,25 +137,21 @@
             </intent-filter>
         </service>
 
-        <!-- Auto-restart listening after reboot or update (rule 33) -->
+        <!-- Reminder receiver -->
         <receiver
-            android:name=".service.BootReceiver"
-            android:enabled="true"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="android.intent.action.BOOT_COMPLETED" />
-                <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED" />
-                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
-            </intent-filter>
-        </receiver>
-
-        <!-- Service watchdog restart receiver -->
-        <receiver
-            android:name=".service.ServiceRestartReceiver"
-            android:enabled="true"
+            android:name=".system.ReminderReceiver"
             android:exported="false" />
 
-        <!-- FileProvider for sharing edited photos to owner's photo editor (rule 30) -->
+        <!-- Official Shizuku Provider -->
+        <provider
+            android:name="rikka.shizuku.ShizukuProvider"
+            android:authorities="${applicationId}.shizuku"
+            android:enabled="true"
+            android:exported="true"
+            android:multiprocess="false"
+            android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
+
+        <!-- FileProvider for saving/sharing Ultron's internal photos -->
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"
@@ -152,15 +161,6 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths" />
         </provider>
-
-        <!-- Shizuku binder provider (rule 16) -->
-        <provider
-            android:name="rikka.shizuku.ShizukuProvider"
-            android:authorities="${applicationId}.shizuku"
-            android:enabled="true"
-            android:exported="true"
-            android:multiprocess="false"
-            android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
 
     </application>
 

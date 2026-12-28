@@ -2,90 +2,174 @@
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/ultron_black">
+    android:background="#050507">
 
     <androidx.camera.view.PreviewView
         android:id="@+id/camera_preview"
         android:layout_width="match_parent"
         android:layout_height="match_parent" />
 
-    <!-- Top bar -->
+    <com.ultron.assistant.vision.DetectionOverlayView
+        android:id="@+id/detection_overlay"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
+
+    <!-- Top status strip -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_gravity="top"
-        android:background="#99050507"
-        android:gravity="center_vertical"
+        android:background="#AA050507"
         android:orientation="horizontal"
-        android:padding="16dp">
+        android:padding="12dp"
+        android:gravity="center_vertical">
 
         <TextView
-            android:id="@+id/btn_camera_close"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:background="@drawable/bg_gold_pill"
-            android:paddingLeft="16dp"
-            android:paddingTop="8dp"
-            android:paddingRight="16dp"
-            android:paddingBottom="8dp"
-            android:text="CLOSE"
-            android:textColor="@color/ultron_gold_bright"
-            android:textSize="12sp"
-            android:textStyle="bold" />
-
-        <TextView
-            android:id="@+id/txt_camera_mode"
+            android:id="@+id/camera_status_text"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:gravity="center"
-            android:letterSpacing="0.18"
-            android:text="ULTRON OPTICS"
-            android:textColor="@color/ultron_gold"
+            android:text="Camera Preview • Conf 0.50"
+            android:textColor="#F5C542"
             android:textSize="13sp"
             android:textStyle="bold" />
 
         <TextView
-            android:id="@+id/btn_camera_flip"
+            android:id="@+id/camera_fps_text"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:background="@drawable/bg_gold_pill"
-            android:paddingLeft="16dp"
-            android:paddingTop="8dp"
-            android:paddingRight="16dp"
-            android:paddingBottom="8dp"
-            android:text="FLIP"
-            android:textColor="@color/ultron_gold_bright"
-            android:textSize="12sp"
+            android:text="0 FPS"
+            android:textColor="#FF2E3B"
+            android:textSize="13sp"
             android:textStyle="bold" />
     </LinearLayout>
 
-    <!-- Bottom shutter bar -->
+    <!-- Right side panel with object counts -->
+    <LinearLayout
+        android:id="@+id/counts_panel"
+        android:layout_width="136dp"
+        android:layout_height="wrap_content"
+        android:layout_gravity="end|center_vertical"
+        android:layout_marginEnd="8dp"
+        android:background="#C80E0E14"
+        android:orientation="vertical"
+        android:padding="10dp"
+        android:visibility="gone">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="OBJECTS (≥50%)"
+            android:textColor="#F5C542"
+            android:textSize="11sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/counts_list_text"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="Scanning..."
+            android:textColor="#F4F4F8"
+            android:textSize="12sp" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:text="Small items (pencils/erasers) may be missed."
+            android:textColor="#AAAAAA"
+            android:textSize="9sp" />
+    </LinearLayout>
+
+    <!-- Bottom controls -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_gravity="bottom"
-        android:background="#AA050507"
-        android:gravity="center"
+        android:background="#CC050507"
         android:orientation="vertical"
-        android:paddingTop="18dp"
-        android:paddingBottom="28dp">
+        android:padding="12dp">
 
-        <TextView
-            android:id="@+id/txt_camera_hint"
-            android:layout_width="wrap_content"
+        <LinearLayout
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginBottom="14dp"
-            android:text="Tap shutter to capture locally"
-            android:textColor="@color/ultron_text"
-            android:textSize="12sp" />
+            android:gravity="center"
+            android:orientation="horizontal"
+            android:layout_marginBottom="8dp">
 
-        <Button
-            android:id="@+id/btn_camera_capture"
-            android:layout_width="74dp"
-            android:layout_height="74dp"
-            android:background="@drawable/bg_shutter_btn"
-            android:contentDescription="Capture photo" />
+            <Button
+                android:id="@+id/btn_toggle_objects"
+                android:layout_width="0dp"
+                android:layout_height="40dp"
+                android:layout_weight="1"
+                android:layout_marginEnd="4dp"
+                android:backgroundTint="#1E1B10"
+                android:text="Object View"
+                android:textColor="#F5C542"
+                android:textSize="11sp" />
+
+            <Button
+                android:id="@+id/btn_mode_tracking"
+                android:layout_width="0dp"
+                android:layout_height="40dp"
+                android:layout_weight="1"
+                android:layout_marginHorizontal="4dp"
+                android:backgroundTint="#2B0E12"
+                android:text="Tracking"
+                android:textColor="#F4F4F8"
+                android:textSize="11sp" />
+
+            <Button
+                android:id="@+id/btn_mode_analysis"
+                android:layout_width="0dp"
+                android:layout_height="40dp"
+                android:layout_weight="1"
+                android:layout_marginStart="4dp"
+                android:backgroundTint="#14141C"
+                android:text="Analysis"
+                android:textColor="#F4F4F8"
+                android:textSize="11sp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/btn_page_ocr"
+                android:layout_width="0dp"
+                android:layout_height="46dp"
+                android:layout_weight="1"
+                android:layout_marginEnd="6dp"
+                android:backgroundTint="#1A1A22"
+                android:text="Read Page"
+                android:textColor="#F5C542"
+                android:textSize="12sp" />
+
+            <Button
+                android:id="@+id/btn_capture"
+                android:layout_width="0dp"
+                android:layout_height="46dp"
+                android:layout_weight="1.2"
+                android:layout_marginHorizontal="6dp"
+                android:backgroundTint="#D4A017"
+                android:text="Capture"
+                android:textColor="#050507"
+                android:textStyle="bold"
+                android:textSize="13sp" />
+
+            <Button
+                android:id="@+id/btn_close_camera"
+                android:layout_width="0dp"
+                android:layout_height="46dp"
+                android:layout_weight="0.8"
+                android:layout_marginStart="6dp"
+                android:backgroundTint="#B71C1C"
+                android:text="Close"
+                android:textColor="#FFFFFF"
+                android:textSize="12sp" />
+        </LinearLayout>
     </LinearLayout>
-
 </FrameLayout>

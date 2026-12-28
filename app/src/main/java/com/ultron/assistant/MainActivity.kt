@@ -2,7 +2,9 @@ package com.ultron.assistant
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.webkit.WebChromeClient
@@ -10,105 +12,114 @@ import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
-import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import com.ultron.assistant.bridge.UltronJsBridge
-import com.ultron.assistant.core.UltronDatabase
-import com.ultron.assistant.core.UltronEvents
-import com.ultron.assistant.core.UltronLogger
-import com.ultron.assistant.service.UltronListeningService
-import org.json.JSONObject
+import com.ultron.assistant.voice.VoiceListeningService
 
-class MainActivity : AppCompatActivity() {
+class MainActivity : AppCompatActivity(), UltronApp.UiCallback {
 
     private lateinit var webView: WebView
+    private lateinit var app: UltronApp
+
     @Volatile
-    private var settingsUnlocked = false
+    var isSettingsUnlocked: Boolean = false
+        private set
 
-    private val eventListener: (String, JSONObject) -> Unit = { event, payload ->
-        val safeEvent = JSONObject.quote(event)
-        val safePayload = payload.toString()
-        runOnUiThread {
-            if (::webView.isInitialized) {
-                webView.evaluateJavascript(
-                    "window.UltronUI && window.UltronUI.onNativeEvent($safeEvent, $safePayload);",
-                    null
-                )
-            }
-        }
-    }
-
-    private val traceListener: (UltronLogger.TraceEntry) -> Unit = { entry ->
-        val obj = JSONObject().apply {
-            put("time", entry.time)
-            put("level", entry.level)
-            put("tag", entry.tag)
-            put("message", entry.message)
-        }
-        runOnUiThread {
-            if (::webView.isInitialized) {
-                webView.evaluateJavascript(
-                    "window.UltronUI && window.UltronUI.onTrace($obj);",
-                    null
-                )
-            }
+    private val micPermLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { grants ->
+        val micOk = grants[Manifest.permission.RECORD_AUDIO] == true
+        if (micOk) {
+            VoiceListeningService.start(this)
+            callJs("window.onUltronListenerState && window.onUltronListenerState('Listening (owner protected)');")
+        } else {
+            Toast.makeText(this, "Microphone permission is needed for listening.", Toast.LENGTH_SHORT).show()
         }
     }
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContentView(R.layout.activity_main)
+        app = UltronApp.instance
+        app.uiCallback = this
 
-        webView = findViewById(R.id.ultron_webview)
+        webView = WebView(this)
+        setContentView(webView)
+
         webView.settings.apply {
             javaScriptEnabled = true
             domStorageEnabled = true
             allowFileAccess = true
-            allowContentAccess = true
-            cacheMode = WebSettings.LOAD_NO_CACHE
-            // Privacy hardening: block any unintended external loading
+            allowContentAccess = false
+            cacheMode = WebSettings.LOAD_DEFAULT
             mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+            mediaPlaybackRequiresUserGesture = false
         }
+
         webView.webChromeClient = WebChromeClient()
-        webView.webViewClient = WebViewClient()
-        webView.addJavascriptInterface(UltronJsBridge(this), "UltronBridge")
+        webView.webViewClient = object : WebViewClient() {
+            override fun shouldOverrideUrlLoading(view: WebView?, url: String?): Boolean {
+                if (url != null && (url.startsWith("http://") || url.startsWith("https://"))) {
+                    openUrlSafely(url)
+                    return true
+                }
+                return false
+            }
+        }
+
+        webView.addJavascriptInterface(UltronJsBridge(this, app), "UltronBridge")
         webView.loadUrl("file:///android_asset/ultron.html")
 
-        UltronEvents.addListener(eventListener)
-        UltronLogger.addListener(traceListener)
-
-        requestNeededPermissions()
+        requestStartupPermissions()
     }
 
-    override fun onDestroy() {
-        UltronEvents.removeListener(eventListener)
-        UltronLogger.removeListener(traceListener)
-        super.onDestroy()
+    private fun requestStartupPermissions() {
+        val needed = mutableListOf<String>()
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            needed.add(Manifest.permission.RECORD_AUDIO)
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            needed.add(Manifest.permission.POST_NOTIFICATIONS)
+        }
+        if (needed.isNotEmpty()) {
+            micPermLauncher.launch(needed.toTypedArray())
+        }
     }
 
-    fun isSettingsUnlocked(): Boolean = settingsUnlocked
-
-    fun lockSettings() {
-        settingsUnlocked = false
-        UltronEvents.emit("settings_lock", JSONObject().put("unlocked", false))
+    fun startListeningWithPermissionCheck() {
+        val perms = mutableListOf(Manifest.permission.RECORD_AUDIO)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            perms.add(Manifest.permission.POST_NOTIFICATIONS)
+        }
+        val missing = perms.filter {
+            ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED
+        }
+        if (missing.isEmpty()) {
+            VoiceListeningService.start(this)
+            callJs("window.onUltronListenerState && window.onUltronListenerState('Listening (owner protected)');")
+        } else {
+            micPermLauncher.launch(missing.toTypedArray())
+        }
     }
 
-    fun promptFingerprintForSettings() {
-        val manager = BiometricManager.from(this)
-        val authenticators = BiometricManager.Authenticators.BIOMETRIC_STRONG or
-            BiometricManager.Authenticators.BIOMETRIC_WEAK or
-            BiometricManager.Authenticators.DEVICE_CREDENTIAL
-
-        val canAuth = manager.canAuthenticate(authenticators)
+    fun promptBiometricForSettings() {
+        val bm = BiometricManager.from(this)
+        val canAuth = bm.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG)
         if (canAuth != BiometricManager.BIOMETRIC_SUCCESS) {
-            // If device has no lock/fingerprint hardware enrolled, allow fallback gracefully with trace note
-            settingsUnlocked = true
-            UltronLogger.warn("AUTH", "No biometric lock enrolled on device; opening Settings.")
-            UltronEvents.emit("settings_lock", JSONObject().put("unlocked", true))
+            // Do NOT bypass biometric lock silently; report clear reason.
+            app.traceLogger.log("Security", "Settings blocked: BIOMETRIC_STRONG unavailable (code=$canAuth)")
+            Toast.makeText(
+                this,
+                "Fingerprint (BIOMETRIC_STRONG) is required to open Ultron Settings. Enroll a fingerprint in Android Settings first.",
+                Toast.LENGTH_LONG
+            ).show()
+            callJs("window.onSettingsAuthFailed && window.onSettingsAuthFailed('Enroll a strong fingerprint in Android Settings to unlock Ultron Settings.');")
             return
         }
 
@@ -118,71 +129,89 @@ class MainActivity : AppCompatActivity() {
             executor,
             object : BiometricPrompt.AuthenticationCallback() {
                 override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
-                    settingsUnlocked = true
-                    UltronLogger.security("AUTH", "Settings unlocked with fingerprint.")
-                    UltronEvents.emit("settings_lock", JSONObject().put("unlocked", true))
+                    super.onAuthenticationSucceeded(result)
+                    isSettingsUnlocked = true
+                    app.traceLogger.log("Security", "Settings unlocked via BIOMETRIC_STRONG")
+                    callJs("window.onSettingsUnlocked && window.onSettingsUnlocked();")
                 }
 
                 override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
-                    settingsUnlocked = false
-                    UltronEvents.emit("settings_lock", JSONObject().put("unlocked", false))
-                    Toast.makeText(this@MainActivity, errString, Toast.LENGTH_SHORT).show()
+                    super.onAuthenticationError(errorCode, errString)
+                    isSettingsUnlocked = false
+                    app.traceLogger.log("Security", "Settings auth cancelled/failed (code=$errorCode)")
+                    callJs("window.onSettingsAuthFailed && window.onSettingsAuthFailed('Authentication required for Settings.');")
+                }
+
+                override fun onAuthenticationFailed() {
+                    super.onAuthenticationFailed()
+                    app.traceLogger.log("Security", "Settings fingerprint mismatch")
                 }
             }
         )
 
         val info = BiometricPrompt.PromptInfo.Builder()
             .setTitle("Unlock Ultron Settings")
-            .setSubtitle("Verify your fingerprint to view privacy, ADB, voice, and unlock settings.")
-            .setAllowedAuthenticators(authenticators)
+            .setSubtitle("Fingerprint required to access owner settings")
+            .setNegativeButtonText("Cancel")
+            .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG)
             .build()
+
         prompt.authenticate(info)
     }
 
-    private fun requestNeededPermissions() {
-        val needed = mutableListOf<String>()
-        val candidates = mutableListOf(
-            Manifest.permission.RECORD_AUDIO,
-            Manifest.permission.CAMERA,
-            Manifest.permission.READ_PHONE_STATE,
-            Manifest.permission.ANSWER_PHONE_CALLS,
-            Manifest.permission.READ_CONTACTS,
-            Manifest.permission.SEND_SMS
-        )
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            candidates.add(Manifest.permission.POST_NOTIFICATIONS)
+    fun lockSettings() {
+        isSettingsUnlocked = false
+        callJs("window.onSettingsLocked && window.onSettingsLocked();")
+    }
+
+    fun openUrlSafely(url: String) {
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        } catch (_: Exception) {
+            Toast.makeText(this, "Could not open link.", Toast.LENGTH_SHORT).show()
         }
-        for (perm in candidates) {
-            if (ContextCompat.checkSelfPermission(this, perm) != PackageManager.PERMISSION_GRANTED) {
-                needed.add(perm)
+    }
+
+    private fun callJs(script: String) {
+        runOnUiThread {
+            if (::webView.isInitialized) {
+                webView.evaluateJavascript(script, null)
             }
         }
-        if (needed.isNotEmpty()) {
-            ActivityCompat.requestPermissions(this, needed.toTypedArray(), 9001)
+    }
+
+    override fun onChatRefresh() = callJs("window.refreshChat && window.refreshChat();")
+    override fun onTasksRefresh() = callJs("window.refreshTasks && window.refreshTasks();")
+    override fun onTraceRefresh() = callJs("window.refreshTrace && window.refreshTrace();")
+    override fun onDataChanged(section: String) =
+        callJs("window.onUltronDataChanged && window.onUltronDataChanged('$section');")
+
+    override fun onListenerState(status: String) {
+        val safe = status.replace("'", "\\'")
+        callJs("window.onUltronListenerState && window.onUltronListenerState('$safe');")
+    }
+
+    override fun onPendingConfirmation(prompt: String?) {
+        if (prompt == null) {
+            callJs("window.onPendingConfirmation && window.onPendingConfirmation('');")
         } else {
-            maybeStartListeningService()
+            val safe = prompt.replace("'", "\\'").replace("\n", " ")
+            callJs("window.onPendingConfirmation && window.onPendingConfirmation('$safe');")
         }
     }
 
-    override fun onRequestPermissionsResult(
-        requestCode: Int,
-        permissions: Array<out String>,
-        grantResults: IntArray
-    ) {
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == 9001) {
-            maybeStartListeningService()
-        }
+    override fun onRequestBiometricSettings() = runOnUiThread { promptBiometricForSettings() }
+    override fun onOpenUrl(url: String) = runOnUiThread { openUrlSafely(url) }
+
+    override fun onPause() {
+        super.onPause()
+        // Re-lock Settings whenever user leaves Ultron for owner privacy
+        isSettingsUnlocked = false
     }
 
-    private fun maybeStartListeningService() {
-        val hasMic = ContextCompat.checkSelfPermission(
-            this,
-            Manifest.permission.RECORD_AUDIO
-        ) == PackageManager.PERMISSION_GRANTED
-        val enabled = UltronApp.instance.db.getSetting(UltronDatabase.KEY_LISTENING_ENABLED, "true") == "true"
-        if (hasMic && enabled && !UltronListeningService.isRunning) {
-            UltronListeningService.start(this)
-        }
+    override fun onDestroy() {
+        if (app.uiCallback === this) app.uiCallback = null
+        webView.destroy()
+        super.onDestroy()
     }
 }

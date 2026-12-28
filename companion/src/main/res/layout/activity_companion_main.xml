@@ -1,0 +1,115 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#050507">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="20dp">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="ULTRON COMPANION"
+            android:textColor="#F5C542"
+            android:textSize="22sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="For Surya's Phone 2 and Phone 3. Accepts ONLY HMAC-signed commands from your paired Phone 1. Never records or uploads call audio."
+            android:textColor="#AAAAAA"
+            android:textSize="12sp" />
+
+        <TextView
+            android:id="@+id/comp_status"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:background="#0E0E14"
+            android:padding="12dp"
+            android:text="Status: Stopped"
+            android:textColor="#F4F4F8"
+            android:textSize="13sp" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:text="Pairing Token (enter the same token on Phone 1)"
+            android:textColor="#F5C542"
+            android:textSize="12sp" />
+
+        <EditText
+            android:id="@+id/inp_token"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:background="#12121A"
+            android:hint="Pairing token"
+            android:padding="10dp"
+            android:textColor="#FFFFFF"
+            android:textColorHint="#777777" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:text="Port (default 8765, forward with adb forward tcp:8765 tcp:8765)"
+            android:textColor="#F5C542"
+            android:textSize="12sp" />
+
+        <EditText
+            android:id="@+id/inp_port"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:background="#12121A"
+            android:inputType="number"
+            android:padding="10dp"
+            android:text="8765"
+            android:textColor="#FFFFFF" />
+
+        <Button
+            android:id="@+id/btn_gen_token"
+            android:layout_width="match_parent"
+            android:layout_height="44dp"
+            android:layout_marginTop="12dp"
+            android:backgroundTint="#1E1B10"
+            android:text="Generate New Pairing Token"
+            android:textColor="#F5C542" />
+
+        <Button
+            android:id="@+id/btn_grant_perms"
+            android:layout_width="match_parent"
+            android:layout_height="44dp"
+            android:layout_marginTop="8dp"
+            android:backgroundTint="#1A1A22"
+            android:text="Request Call &amp; Notification Permissions"
+            android:textColor="#F4F4F8" />
+
+        <Button
+            android:id="@+id/btn_start_server"
+            android:layout_width="match_parent"
+            android:layout_height="46dp"
+            android:layout_marginTop="8dp"
+            android:backgroundTint="#D4A017"
+            android:text="Save &amp; Start Companion Service"
+            android:textColor="#050507"
+            android:textStyle="bold" />
+
+        <Button
+            android:id="@+id/btn_stop_server"
+            android:layout_width="match_parent"
+            android:layout_height="44dp"
+            android:layout_marginTop="8dp"
+            android:backgroundTint="#B71C1C"
+            android:text="Stop Companion Service"
+            android:textColor="#FFFFFF" />
+    </LinearLayout>
+</ScrollView>

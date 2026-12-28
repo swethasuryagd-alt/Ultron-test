@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="theme_ultron" parent="Theme.MaterialComponents.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/ultron_gold</item>
+        <item name="colorPrimaryVariant">@color/ultron_red</item>
+        <item name="colorSecondary">@color/ultron_red</item>
+        <item name="android:windowBackground">@color/ultron_black</item>
+        <item name="android:statusBarColor">@color/ultron_black</item>
+        <item name="android:navigationBarColor">@color/ultron_black</item>
+        <item name="android:textColorPrimary">@color/ultron_white</item>
+    </style>
+</resources>
