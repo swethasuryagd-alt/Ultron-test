@@ -235,11 +235,7 @@ class VoiceListeningService : Service() {
         val app = UltronApp.instance
         val profile = app.database.dao().getVoiceProfile()
         val result = app.speakerVerifier.verify(pcm, profile)
-        if (!result.matched) {
-            app.traceLogger.log("Security", "Voice not recognised, ignored")
-            app.notifyListenerState("Voice ignored (not owner)")
-            return
-        }
+        // Owner-only check removed by request: every voice is accepted.
 
         // Owner matched! Trigger fast on-device speech recognition for the command.
         app.traceLogger.log("Security", result.reason)

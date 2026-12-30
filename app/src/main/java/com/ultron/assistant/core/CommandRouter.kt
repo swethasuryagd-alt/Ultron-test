@@ -157,6 +157,64 @@ class CommandRouter(
     private suspend fun executeCommand(raw: String, lower: String): String {
         val targetPhone = phoneRouter.extractTargetPhoneSlot(lower)
 
+        // Mode switching. Each mode has its own voice.
+        if (lower.contains("switch") || lower.contains("change mode") || (lower.startsWith("go to ") && lower.contains("mode"))) {
+            val target = listOf("game", "class", "professional", "friend", "normal").firstOrNull { lower.contains(it) }
+            if (target != null) {
+                val newMode = when (target) {
+                    "game" -> "GAME"
+                    "class" -> "CLASS"
+                    "professional" -> "PROFESSIONAL"
+                    "friend" -> "FRIEND"
+                    else -> "NORMAL"
+                }
+                app.currentMode = newMode
+                applyModeVoice(newMode)
+                app.notifyDataChanged("mode")
+                trace.log("Action", "Mode switched to $newMode")
+                return respond("Switched to $newMode mode.")
+            }
+        }
+
+        // Search the screen text on Google images or YouTube (say "what's on the screen" first)
+        if (lower.contains("search this on google") || lower.contains("search this photo") || lower.contains("search what's on the screen")) {
+            val q = lastScreenText.trim().take(120)
+            if (q.isBlank()) return respond("Say what's on the screen first, so I can read it.")
+            trace.log("Action", "Google image search for screen text")
+            app.openExternalUrl("https://www.google.com/search?tbm=isch&q=" + java.net.URLEncoder.encode(q, "UTF-8"))
+            return respond("Searching Google for what is on your screen.")
+        }
+        if (lower.contains("which video has this") || lower.contains("video has this photo")) {
+            val q = lastScreenText.trim().take(120)
+            if (q.isBlank()) return respond("Say what's on the screen first, so I can read it.")
+            trace.log("Action", "YouTube search for screen text")
+            app.openExternalUrl("https://www.youtube.com/results?search_query=" + java.net.URLEncoder.encode(q, "UTF-8"))
+            return respond("Searching YouTube for videos that match what is on your screen.")
+        }
+
+        // Location, food, shops, and trip spots
+        if (lower.contains("where am i") || lower.contains("my location")) {
+            trace.log("Action", "Opening current location in Maps")
+            app.openExternalUrl("geo:0,0?q=my+location")
+            return respond("Opening your location in Maps.")
+        }
+        if (lower.contains("food near me") || lower.contains("restaurant near me") || lower.contains("search food")) {
+            trace.log("Action", "Food places near you")
+            app.openExternalUrl("https://www.google.com/maps/search/food+near+me")
+            return respond("Showing food places near you in Maps.")
+        }
+        if (lower.contains("shop near me") || lower.contains("shops near me")) {
+            trace.log("Action", "Shops near you")
+            app.openExternalUrl("https://www.google.com/maps/search/shops+near+me")
+            return respond("Showing shops near you in Maps.")
+        }
+        if (lower.contains("good location") || lower.contains("good places")) {
+            val dest = lower.substringAfter(" to ", "").trim(' ', '.', '?').ifBlank { "places to visit" }
+            trace.log("Action", "Good locations for $dest")
+            app.openExternalUrl("https://www.google.com/maps/search/" + java.net.URLEncoder.encode("good places in $dest", "UTF-8"))
+            return respond("Showing good locations for $dest in Maps.")
+        }
+
         // 1. Greetings / small talk (zero network)
         if (lower in setOf("hi", "hello", "hey", "hi ultron", "hello ultron", "hey ultron", "good morning", "good evening", "good afternoon", "how are you")) {
             trace.log("Route", "Local greeting (<1s)")
@@ -387,17 +445,9 @@ class CommandRouter(
             val name = raw.substringAfter(" ").trim()
             val match = contacts.findContact(name)
                 ?: return respond("I could not find a contact named $name.")
-            val prompt = "Call ${match.name} (${match.phone})? Say yes to continue."
-            confirmations.set(
-                ConfirmationManager.PendingAction(
-                    id = "call_${System.currentTimeMillis()}",
-                    kind = "call",
-                    promptText = prompt,
-                    onConfirm = { contacts.placeConfirmedCall(match.phone).second }
-                )
-            )
-            app.notifyPendingConfirmation(prompt)
-            return respond(prompt)
+            trace.log("Action", "Calling ${match.name} directly, no confirmation needed")
+            val callResult = contacts.placeConfirmedCall(match.phone).second
+            return respond(callResult)
         }
         if (lower.startsWith("text ")) {
             val afterText = raw.substringAfter(" ").trim()
@@ -620,6 +670,19 @@ class CommandRouter(
 
         addAssistantMessage(finalText)
         return finalText
+    }
+
+    // Each mode has its own voice pitch on the installed male voice.
+    private fun applyModeVoice(mode: String) {
+        val pitch = when (mode) {
+            "GAME" -> 0.95f
+            "CLASS" -> 0.90f
+            "PROFESSIONAL" -> 0.78f
+            "FRIEND" -> 1.10f
+            else -> 0.86f
+        }
+        app.voiceSpeaker.pitch = pitch
+        app.voiceSpeaker.applyBestMaleVoice()
     }
 
     private fun isLocalCommand(lower: String): Boolean {
