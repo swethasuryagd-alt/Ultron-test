@@ -8,6 +8,7 @@ import com.ultron.assistant.ai.GeminiClient
 import com.ultron.assistant.ai.WebSearchClient
 import com.ultron.assistant.data.db.ConversationEntity
 import com.ultron.assistant.data.db.MemoryEntity
+import com.ultron.assistant.data.db.TaskEntity
 import com.ultron.assistant.system.CallManager
 import com.ultron.assistant.system.ContactsHelper
 import com.ultron.assistant.system.DeviceController
@@ -445,6 +446,103 @@ class CommandRouter(
                 val lines = list.take(3).joinToString(" | ") { "${it.sender}: ${it.subject} (${it.date})" }
                 respond("You have ${list.size} recent emails. Top: $lines")
             }
+        }
+
+        // 11b. Saves, plans, trips, email drafts, and orders. Every send, booking, or purchase needs a yes.
+        if (lower.startsWith("save this ") || lower.startsWith("save that ")) {
+            val item = raw.substringAfter(" ", "").substringAfter(" ", "").trim()
+            if (item.isNotEmpty()) {
+                app.database.dao().insertMemory(MemoryEntity(keyLabel = "SAVE: " + item.take(24), content = item))
+                app.notifyDataChanged("memory")
+                trace.log("Route", "Saved item on phone only")
+                return respond("Saved. I will keep that on your phone only.")
+            }
+        }
+        if (lower.contains("organise my saves") || lower.contains("organize my saves")) {
+            val saves = app.database.dao().getAllMemories().filter { it.keyLabel.startsWith("SAVE: ") }
+            if (saves.isEmpty()) return respond("You have no saved items yet.")
+            val groups = saves.groupBy { it.content.trim().split(" ").firstOrNull()?.lowercase() ?: "other" }
+            val text = groups.entries.joinToString("; ") { "${it.key.replaceFirstChar { c -> c.uppercase() }}: ${it.value.size}" }
+            trace.log("Route", "Organised saves")
+            return respond("Your saves, grouped by first word: $text.")
+        }
+        if (lower.contains("turn my saves into a plan") || lower.contains("make a plan from my saves")) {
+            val saves = app.database.dao().getAllMemories().filter { it.keyLabel.startsWith("SAVE: ") }
+            if (saves.isEmpty()) return respond("There are no saves to plan from yet.")
+            val steps = saves.take(10).mapIndexed { i, m -> "${i + 1}. ${m.content}" }.joinToString("\n")
+            app.database.dao().upsertTask(
+                TaskEntity(
+                    taskId = "plan_" + System.currentTimeMillis(),
+                    command = raw,
+                    category = "PLAN",
+                    status = "DONE",
+                    resultSummary = steps
+                )
+            )
+            app.notifyDataChanged("tasks")
+            trace.log("Action", "Plan built from ${saves.size} saves")
+            return respond("Here is your plan from ${saves.size} saves. It is on the Tasks page.")
+        }
+        if (lower.startsWith("plan a trip to ") || lower.startsWith("plan trip to ")) {
+            val place = raw.substringAfter(" to ", "").trim(' ', '.', '?')
+            if (place.isNotEmpty()) {
+                val url = "https://www.google.com/search?q=" +
+                    java.net.URLEncoder.encode("trip to $place travel options", "UTF-8")
+                confirmations.set(
+                    ConfirmationManager.PendingAction(
+                        id = "trip_" + System.currentTimeMillis(),
+                        kind = "TRIP",
+                        promptText = "Open travel options for $place?",
+                        onConfirm = {
+                            app.openExternalUrl(url)
+                            "Opened travel options for $place. You complete any booking yourself."
+                        }
+                    )
+                )
+                app.notifyPendingConfirmation("Open travel options for $place?")
+                trace.log("Security", "Trip confirmation requested")
+                return respond("Shall I open travel options for $place? Say yes to continue.")
+            }
+        }
+        if (lower.startsWith("prepare an order for ")) {
+            val item = raw.substringAfter(" for ", "").trim(' ', '.', '?')
+            if (item.isNotEmpty()) {
+                val url = "https://www.google.com/search?tbm=shop&q=" +
+                    java.net.URLEncoder.encode(item, "UTF-8")
+                confirmations.set(
+                    ConfirmationManager.PendingAction(
+                        id = "order_" + System.currentTimeMillis(),
+                        kind = "ORDER",
+                        promptText = "Open shop results for $item?",
+                        onConfirm = {
+                            app.openExternalUrl(url)
+                            "Opened shop results for $item. Payment happens in your own app, and I never store card details."
+                        }
+                    )
+                )
+                app.notifyPendingConfirmation("Open shop results for $item?")
+                trace.log("Security", "Order confirmation requested")
+                return respond("Shall I open shop results for $item? Say yes to continue.")
+            }
+        }
+        if (lower.startsWith("draft an email to ")) {
+            val rest = raw.substringAfter(" to ", "").trim()
+            val to = rest.substringBefore(" saying ", "").trim()
+            val body = rest.substringAfter(" saying ", "").trim()
+            if (to.contains("@") && body.isNotEmpty()) {
+                confirmations.set(
+                    ConfirmationManager.PendingAction(
+                        id = "mail_" + System.currentTimeMillis(),
+                        kind = "EMAIL_DRAFT",
+                        promptText = "Send this email to $to? \"$body\"",
+                        onConfirm = { emailManager.sendConfirmedEmail(to, "From Ultron", body).second }
+                    )
+                )
+                app.notifyPendingConfirmation("Send email to $to?")
+                trace.log("Security", "Email send confirmation requested")
+                return respond("Draft ready for $to: \"$body\". Say yes to send it.")
+            }
+            return respond("Give me the full email address, for example: draft an email to name@example.com saying your text.")
         }
 
         // 12. Memory store & recall ("Remember ...", "What did I tell you about X?")
